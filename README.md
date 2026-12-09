@@ -5,10 +5,10 @@ Regalium is an on-chain token ecosystem implemented in Solidity and built with F
 ## Key Features
 
 - Token: `RegaliumToken` (ERC20) with a fixed MAX_SUPPLY of 100,000,000 RGLM and a Chainlink MATIC/USD price-feed connector.
-- Presale: `Presale` accepts native chain currency (POL on Polygon; MATIC is the legacy name) and distributes RGLM at a fixed rate (1 POL = 2 RGLM).
+- Presale: `Presale` accepts native chain currency (POL on Polygon) and distributes RGLM at a fixed rate (1 POL = 2 RGLM). Purchases are disabled by default; the owner activates the sale when ready, can pause it, and can permanently close it before recovering unsold inventory.
 - Team vesting: the team's 40,000,000 RGLM allocation is held by a dedicated vesting contract for four years, with a one-year cliff.
 - GameStore: holds the 40,000,000 RGLM game-reward allocation and lets players withdraw earned RGLM.
-- Presale inventory: the presale proxy receives the 20,000,000 RGLM sale allocation.
+- Presale inventory: the presale proxy receives the 20,000,000 RGLM sale allocation. Purchases remain disabled until the owner calls `setSaleActive(true)`. The owner can pause with `setSaleActive(false)`, permanently close with `closeSale()`, and recover unsold RGLM with `withdrawUnsoldTokens(recipient)` only after permanent closure.
 
 ## Token Allocation
 
