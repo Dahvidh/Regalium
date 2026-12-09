@@ -45,7 +45,7 @@ For an existing proxy upgrade, the new `outstandingLiabilityInitialized` flag de
 
 ## Player Reward Economics
 
-The GameStore receives a 40,000,000 RGLM reserve. A planning target of approximately $5–$10 per day for highly active, high-performing players is an economic objective, not a guaranteed on-chain payout. Actual RGLM amounts must be calculated from a defensible market-price source and a sustainable emissions budget. The GameStore owner currently assigns rewards; gameplay scoring, anti-cheat checks, daily limits, and the 1,000 / 5,000 / 10,000 daily-active-player simulations must be implemented and validated in the game/reward service before promising fixed daily earnings.
+The GameStore receives a 40,000,000 RGLM reserve. A planning target of approximately $5–$10 per day for highly active, high-performing players is an economic objective, not a guaranteed on-chain payout. Actual RGLM amounts must be calculated from a defensible market-price source and a sustainable emissions budget. The trusted game operator assigns rewards after gameplay verification. The on-chain daily limits and the 1,000 / 5,000 / 10,000 player-count reserve scenarios are implemented; authoritative gameplay scoring, anti-cheat validation, and a production reward service remain outstanding before promising fixed daily earnings.
 
 The current GameStore contract enforces configured per-player and global daily RGLM caps, but it does not enforce a daily USD value. Do not advertise guaranteed dollar-denominated rewards until the trusted reward service, price methodology, and emissions model have been implemented and independently tested.
 
