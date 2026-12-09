@@ -45,8 +45,7 @@ contract TeamVestingTest is Test {
 
     function testVestingNeverExceedsTotalAllocationBeforeEnd() public view {
         uint256 oneDayBeforeEnd = vesting.end() - 1;
-        uint256 expected = allocation / 4
-            + ((allocation - allocation / 4) * (3 * 365 days - 1)) / (3 * 365 days);
+        uint256 expected = allocation / 4 + ((allocation - allocation / 4) * (3 * 365 days - 1)) / (3 * 365 days);
 
         assertEq(vesting.vestedAmount(oneDayBeforeEnd), expected);
         assertLt(vesting.vestedAmount(oneDayBeforeEnd), allocation);
