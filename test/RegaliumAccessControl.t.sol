@@ -43,6 +43,11 @@ contract RegaliumAccessControlTest is Test {
         accessControl.grantGameOperatorRole(address(0));
     }
 
+    function testConstructorRejectsZeroAdmin() public {
+        vm.expectRevert("Invalid admin");
+        new RegaliumAccessControl(address(0));
+    }
+
     function testGrantPlayerRoleRevertsIfNotAdmin() public {
         vm.expectRevert(
             abi.encodeWithSelector(AccessControlUnauthorizedAccount.selector, player, accessControl.ADMIN_ROLE())
