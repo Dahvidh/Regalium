@@ -8,7 +8,7 @@ test("parses USD prices to eight decimals", () => {
 });
 
 test("rejects zero and malformed prices", () => {
-  assert.throws(() => parseFixed("0"), /positive/);
+  assert.throws(() => simulate("0"), /greater than zero/);
   assert.throws(() => parseFixed("abc"), /decimal/);
 });
 
@@ -23,6 +23,7 @@ test("simulates six player-count and payout scenarios", () => {
   assert.equal(rows[0].players, 1_000n);
   assert.equal(rows[0].targetUsd, 5n);
   assert.equal(rows[0].rglmPerPlayer, 100n * 10n ** 18n);
+  assert.equal(rows[0].annualReservePercent, 91.25);
   assert.equal(rows[4].players, 10_000n);
   assert.equal(rows[5].targetUsd, 10n);
   assert.ok(rows[0].runwayDays > rows[4].runwayDays);
