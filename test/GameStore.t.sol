@@ -59,7 +59,6 @@ contract GameStoreV2 is GameStore {
     }
 }
 
-
 // This fixture reproduces the original GameStore storage layout and behavior.
 // It is used only to verify migration from an already-deployed legacy proxy.
 contract LegacyGameStore is Initializable, UUPSUpgradeable, OwnableUpgradeable {
@@ -131,13 +130,10 @@ contract GameStoreUpgradeableTest is Test {
         store.setRewardLimits(1_000e18, 10_000e18);
     }
 
-    
+
     function testLegacyProxyRequiresLiabilityMigrationBeforeWithdrawals() public {
         LegacyGameStore legacyImplementation = new LegacyGameStore();
-        bytes memory initData = abi.encodeCall(
-            LegacyGameStore.initialize,
-            (address(token), owner)
-        );
+        bytes memory initData = abi.encodeCall(LegacyGameStore.initialize, (address(token), owner));
         ERC1967Proxy legacyProxy = new ERC1967Proxy(address(legacyImplementation), initData);
         LegacyGameStore legacyStore = LegacyGameStore(address(legacyProxy));
 
