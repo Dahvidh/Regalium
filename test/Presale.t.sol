@@ -5,6 +5,10 @@ import "forge-std/Test.sol";
 import "../src/RegaliumPresale.sol";
 import "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
 
 contract PresaleMockToken is IERC20 {
     mapping(address => uint256) public override balanceOf;
@@ -36,6 +40,49 @@ contract PresaleMockToken is IERC20 {
         balanceOf[to] += amount;
         totalSupply += amount;
         emit Transfer(address(0), to, amount);
+    }
+}
+
+// Mirrors the original Presale implementation before sale lifecycle fields were appended.
+contract LegacyPresale is Initializable, UUPSUpgradeable, OwnableUpgradeable {
+    using SafeERC20 for IERC20;
+
+    IERC20 public token;
+    uint256 public rate;
+    address payable public treasury;
+    uint256 private _reentrancyStatus;
+
+    uint256 private constant _NOT_ENTERED = 1;
+    uint256 private constant _ENTERED = 2;
+
+    modifier nonReentrant() {
+        require(_reentrancyStatus != _ENTERED, "ReentrancyGuard: reentrant call");
+        _reentrancyStatus = _ENTERED;
+        _;
+        _reentrancyStatus = _NOT_ENTERED;
+    }
+
+    function initialize(address tokenAddress, address initialOwner) public initializer {
+        require(tokenAddress != address(0), "Invalid token");
+        require(initialOwner != address(0), "Invalid owner");
+        __Ownable_init(initialOwner);
+        _reentrancyStatus = _NOT_ENTERED;
+        token = IERC20(tokenAddress);
+        treasury = payable(initialOwner);
+        rate = 2;
+    }
+
+    function buyTokens() external payable nonReentrant {
+        require(msg.value > 0, "Send POL to buy tokens");
+        uint256 tokenAmount = msg.value * rate;
+        require(token.balanceOf(address(this)) >= tokenAmount, "Not enough tokens in contract");
+        token.safeTransfer(msg.sender, tokenAmount);
+    }
+
+    function _authorizeUpgrade(address) internal override onlyOwner {}
+
+    constructor() {
+        _disableInitializers();
     }
 }
 
@@ -188,6 +235,43 @@ contract PresaleUpgradeableTest is Test {
         vm.prank(attacker);
         vm.expectRevert();
         presale.withdrawUnsoldTokens(recoveryRecipient);
+    }
+
+    function testLegacyProxyUpgradePreservesStorageAndStartsInactive() public {
+        LegacyPresale legacyImplementation = new LegacyPresale();
+        bytes memory initData = abi.encodeCall(LegacyPresale.initialize, (address(token), owner));
+        ERC1967Proxy legacyProxy = new ERC1967Proxy(address(legacyImplementation), initData);
+        LegacyPresale legacy = LegacyPresale(address(legacyProxy));
+
+        token.mint(address(legacyProxy), 500e18);
+        legacy.upgradeToAndCall(address(new Presale()), "");
+
+        Presale upgraded = Presale(address(legacyProxy));
+        assertEq(address(upgraded.token()), address(token));
+        assertEq(upgraded.rate(), 2);
+        assertEq(upgraded.treasury(), payable(owner));
+        assertEq(upgraded.owner(), owner);
+        assertFalse(upgraded.saleActive());
+        assertFalse(upgraded.saleClosed());
+
+        vm.prank(buyer);
+        vm.expectRevert("Sale is not active");
+        upgraded.buyTokens{value: 1 ether}();
+
+        upgraded.setSaleActive(true);
+        vm.prank(buyer);
+        upgraded.buyTokens{value: 1 ether}();
+        assertEq(token.balanceOf(buyer), 2 ether);
+    }
+
+    function testOwnerCanPauseSaleWithoutPermanentlyClosing() public {
+        _activateSale();
+        presale.setSaleActive(false);
+        assertFalse(presale.saleActive());
+        assertFalse(presale.saleClosed());
+
+        presale.setSaleActive(true);
+        assertTrue(presale.saleActive());
     }
 
     function testOnlyOwnerCanUpgrade() public {
