@@ -7,6 +7,7 @@ import "../src/TeamVesting.sol";
 
 contract TeamVestingMockToken is ERC20 {
     constructor() ERC20("Mock RGLM", "mRGLM") {}
+
     function mint(address to, uint256 amount) external {
         _mint(to, amount);
     }
