@@ -18,6 +18,9 @@ contract DeployAll is Script {
     uint256 internal constant MAX_SUPPLY = 100_000_000;
 
     function run() external {
+        uint256 expectedChainId = vm.envUint("EXPECTED_CHAIN_ID");
+        require(block.chainid == expectedChainId, "Unexpected deployment chain");
+
         uint256 deployerPrivateKey = vm.envUint("PRIVATE_KEY");
         address deployer = vm.addr(deployerPrivateKey);
 
@@ -85,6 +88,17 @@ contract DeployAll is Script {
         require(regalium.balanceOf(address(store)) == gameStoreFunding, "GameStore balance verification failed");
         require(regalium.balanceOf(address(presale)) == presaleFunding, "Presale balance verification failed");
         require(regalium.balanceOf(deployer) == 0, "Undistributed tokens remain");
+        require(regalium.totalSupply() == MAX_SUPPLY * TOKEN_UNIT, "Unexpected total supply");
+        require(store.accessController() == address(accessControl), "Access controller verification failed");
+        require(
+            accessControl.hasRole(accessControl.GAME_OPERATOR_ROLE(), gameOperator),
+            "Game operator role verification failed"
+        );
+        require(presale.rate() == 2, "Presale rate verification failed");
+        require(
+            store.dailyPlayerRewardCap() == 0 && store.dailyGlobalRewardCap() == 0,
+            "GameStore must remain paused after deployment"
+        );
 
         vm.stopBroadcast();
 
