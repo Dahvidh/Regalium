@@ -95,6 +95,7 @@ contract DeployAll is Script {
             "Game operator role verification failed"
         );
         require(presale.rate() == 2, "Presale rate verification failed");
+        require(!presale.saleActive() && !presale.saleClosed(), "Presale must deploy inactive");
         require(
             store.dailyPlayerRewardCap() == 0 && store.dailyGlobalRewardCap() == 0,
             "GameStore must remain paused after deployment"
