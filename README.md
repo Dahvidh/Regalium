@@ -88,6 +88,7 @@ export TEAM_BENEFICIARY=<your_team_multisig_wallet_address>
 export TEAM_ALLOCATION=40000000
 export GAMESTORE_ALLOCATION=40000000
 export PRESALE_ALLOCATION=20000000
+export MATIC_USD_FEED=<verified_feed_or_Amoy_mock_address>
 forge script script/DeployAll.s.sol:DeployAll --rpc-url <RPC_URL> --broadcast
 ```
 
