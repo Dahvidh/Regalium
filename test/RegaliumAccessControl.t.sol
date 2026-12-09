@@ -30,6 +30,24 @@ contract RegaliumAccessControlTest is Test {
         assertTrue(accessControl.hasRole(accessControl.PLAYER_ROLE(), player));
     }
 
+    function testAdminCanGrantAndRevokeGameOperatorRole() public {
+        address operator = address(0xCAFE);
+        accessControl.grantGameOperatorRole(operator);
+        assertTrue(accessControl.hasRole(accessControl.GAME_OPERATOR_ROLE(), operator));
+        accessControl.revokeGameOperatorRole(operator);
+        assertFalse(accessControl.hasRole(accessControl.GAME_OPERATOR_ROLE(), operator));
+    }
+
+    function testGrantGameOperatorRejectsZeroAddress() public {
+        vm.expectRevert("Invalid game operator");
+        accessControl.grantGameOperatorRole(address(0));
+    }
+
+    function testConstructorRejectsZeroAdmin() public {
+        vm.expectRevert("Invalid admin");
+        new RegaliumAccessControl(address(0));
+    }
+
     function testGrantPlayerRoleRevertsIfNotAdmin() public {
         vm.expectRevert(
             abi.encodeWithSelector(AccessControlUnauthorizedAccount.selector, player, accessControl.ADMIN_ROLE())

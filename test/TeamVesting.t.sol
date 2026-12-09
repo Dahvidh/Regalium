@@ -7,6 +7,7 @@ import "../src/TeamVesting.sol";
 
 contract TeamVestingMockToken is ERC20 {
     constructor() ERC20("Mock RGLM", "mRGLM") {}
+
     function mint(address to, uint256 amount) external {
         _mint(to, amount);
     }
@@ -16,7 +17,7 @@ contract TeamVestingTest is Test {
     TeamVestingMockToken internal token;
     TeamVesting internal vesting;
     address internal beneficiary = address(0xBEEF);
-    uint256 internal allocation = 20_000_000 ether;
+    uint256 internal allocation = 40_000_000 ether;
     uint256 internal startTime = 1_800_000_000;
 
     function setUp() public {
@@ -39,8 +40,15 @@ contract TeamVestingTest is Test {
 
     function testRemainingSeventyFivePercentVestsLinearlyAfterCliff() public {
         vm.warp(startTime + 365 days + 365 days);
-        uint256 expected = allocation / 4 + (allocation * 365 days) / (3 * 365 days);
-        assertEq(vesting.vestedAmount(block.timestamp), expected);
+        assertEq(vesting.vestedAmount(block.timestamp), allocation / 2);
+    }
+
+    function testVestingNeverExceedsTotalAllocationBeforeEnd() public view {
+        uint256 oneDayBeforeEnd = vesting.end() - 1;
+        uint256 expected = allocation / 4 + ((allocation - allocation / 4) * (3 * 365 days - 1)) / (3 * 365 days);
+
+        assertEq(vesting.vestedAmount(oneDayBeforeEnd), expected);
+        assertLt(vesting.vestedAmount(oneDayBeforeEnd), allocation);
     }
 
     function testBeneficiaryCanReleaseVestedTokens() public {

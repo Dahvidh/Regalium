@@ -46,10 +46,11 @@ contract TeamVesting {
         if (timestamp >= end()) return totalAllocation;
 
         uint256 cliffAmount = totalAllocation / 4;
+        uint256 remainingAllocation = totalAllocation - cliffAmount;
         uint256 remainingDuration = VESTING_DURATION - CLIFF_DURATION;
         uint256 elapsedAfterCliff = timestamp - cliff();
 
-        return cliffAmount + (totalAllocation * elapsedAfterCliff) / remainingDuration;
+        return cliffAmount + (remainingAllocation * elapsedAfterCliff) / remainingDuration;
     }
 
     function releasable() public view returns (uint256) {
