@@ -1,6 +1,6 @@
 # Regalium (RGLM)
 
-Regalium is an on-chain token ecosystem implemented in Solidity and built with Foundry. It includes an ERC20 token plus supporting modules for presale, staking, buyback & burn, and a game reward store. The project is designed for deployment on EVM-compatible chains such as Polygon.
+Regalium is an on-chain token ecosystem implemented in Solidity and built with Foundry. It includes a fixed-supply ERC20 token, presale, team vesting, and a game reward store. The project is designed for deployment on EVM-compatible chains such as Polygon.
 
 ## Key Features
 
@@ -9,7 +9,6 @@ Regalium is an on-chain token ecosystem implemented in Solidity and built with F
 - Team vesting: the team's 40,000,000 RGLM allocation is held by a dedicated vesting contract for four years, with a one-year cliff.
 - GameStore: holds the 40,000,000 RGLM game-reward allocation and lets players withdraw earned RGLM.
 - Presale inventory: the presale proxy receives the 20,000,000 RGLM sale allocation.
-- Staking and buyback contracts also exist in the repository, but are not part of the three-way allocation performed by the current deployment script.
 
 ## Token Allocation
 
@@ -56,10 +55,7 @@ The current GameStore contract enforces configured per-player and global daily R
 - `RegaliumPresale.sol` — `Presale`: accepts native chain currency, sells RGLM at a fixed rate, and lets the owner withdraw proceeds.
 - `RegaliumGameStore.sol` — `GameStore`: tracks and distributes off-chain-earned rewards with per-player and global daily RGLM assignment caps.
 - `TeamVesting.sol` — non-upgradeable team allocation vesting vault with a one-year cliff and four-year total schedule.
-- `RegaliumStaking.sol` — `Staking`: stake and reward functionality.
-- `RegaliumBuyback.sol` — `Buyback`: buyback and burn functionality.
 - `AccessControl.sol` — role-based access control.
-- `interfaces/IRegaliumToken.sol` — token interface extending `IERC20` with `burnFrom`.
 
 See `script/DeployAll.s.sol` for the deployment flow.
 
@@ -97,7 +93,7 @@ forge script script/DeployAll.s.sol:DeployAll --rpc-url <RPC_URL> --broadcast
 
 The script rejects zero allocations, a zero team beneficiary, or allocations that do not total exactly 100,000,000 RGLM and match the 40/40/20 split. It deploys the token, GameStore proxy, Presale proxy, and TeamVesting contract; distributes all tokens; then verifies all three destination balances and that the deployer retains zero RGLM.
 
-The script currently contains a sample Chainlink MATIC/USD feed address. **Do not deploy until that address has been independently confirmed for the target network.** The presale currently uses its fixed 1 POL = 2 RGLM rate; it does not dynamically read the Chainlink feed. This fixed sale rate is not a guarantee of the RGLM/POL market price or liquidity-pool value.
+The deployment script requires `MATIC_USD_FEED` to be set to a verified feed address; it no longer embeds an unverified sample address. For Polygon Amoy testing only, first deploy the clearly marked mock feed with `forge script script/DeployAmoyMockFeed.s.sol:DeployAmoyMockFeed --rpc-url $RPC_URL --broadcast`, copy its logged address into `MATIC_USD_FEED`, and then run `DeployAll.s.sol`. The mock reports a fixed $2,000 POL/USD test value and must never be used on mainnet. Production deployments must use the correct, independently verified network feed. The presale uses its fixed 1 POL = 2 RGLM rate and does not dynamically read the feed; this fixed sale rate is not a guarantee of market price or liquidity-pool value.
 
 Never paste or commit your private key into the repository. Use a secure environment or secret manager. Confirm the team beneficiary wallet carefully before deployment: it is immutable in the vesting contract.
 
