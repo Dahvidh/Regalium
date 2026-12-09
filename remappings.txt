@@ -1,2 +1,5 @@
 @openzeppelin/=lib/openzeppelin-contracts/
 @chainlink/=lib/chainlink/contracts/
+@openzeppelin/contracts-upgradeable/=lib/openzeppelin-contracts-upgradeable/contracts/
+chainlink-brownie-contracts/=lib/chainlink-brownie-contracts/
+forge-std/=lib/forge-std/src/
