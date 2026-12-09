@@ -30,16 +30,8 @@ contract DeployAll is Script {
         require(teamAllocation > 0, "TEAM_ALLOCATION must be greater than zero");
         require(gameStoreAllocation > 0, "GAMESTORE_ALLOCATION must be greater than zero");
         require(presaleAllocation > 0, "PRESALE_ALLOCATION must be greater than zero");
-        require(
-            teamAllocation + gameStoreAllocation + presaleAllocation == MAX_SUPPLY,
-            "Allocations must total MAX_SUPPLY"
-        );
-        require(
-            teamAllocation == 40_000_000 &&
-                gameStoreAllocation == 40_000_000 &&
-                presaleAllocation == 20_000_000,
-            "Allocations must preserve 40/40/20 split"
-        );
+        require(teamAllocation + gameStoreAllocation + presaleAllocation == MAX_SUPPLY, "Allocations must total MAX_SUPPLY");
+        require(teamAllocation == 40_000_000 && gameStoreAllocation == 40_000_000 && presaleAllocation == 20_000_000, "Allocations must preserve 40/40/20 split");
 
         uint256 teamFunding = teamAllocation * TOKEN_UNIT;
         uint256 gameStoreFunding = gameStoreAllocation * TOKEN_UNIT;
@@ -57,61 +49,27 @@ contract DeployAll is Script {
 
         // 2. Deploy GameStore implementation and proxy.
         GameStore gameStoreImplementation = new GameStore();
-        bytes memory gameStoreInitData = abi.encodeCall(
-            GameStore.initialize,
-            (address(regalium), deployer)
-        );
-        ERC1967Proxy gameStoreProxy = new ERC1967Proxy(
-            address(gameStoreImplementation),
-            gameStoreInitData
-        );
+        bytes memory gameStoreInitData = abi.encodeCall(GameStore.initialize, (address(regalium), deployer));
+        ERC1967Proxy gameStoreProxy = new ERC1967Proxy(address(gameStoreImplementation), gameStoreInitData);
         GameStore store = GameStore(address(gameStoreProxy));
 
         // 3. Deploy Presale implementation and proxy.
         Presale presaleImplementation = new Presale();
-        bytes memory presaleInitData = abi.encodeCall(
-            Presale.initialize,
-            (address(regalium), deployer)
-        );
-        ERC1967Proxy presaleProxy = new ERC1967Proxy(
-            address(presaleImplementation),
-            presaleInitData
-        );
+        bytes memory presaleInitData = abi.encodeCall(Presale.initialize, (address(regalium), deployer));
+        ERC1967Proxy presaleProxy = new ERC1967Proxy(address(presaleImplementation), presaleInitData);
         Presale presale = Presale(address(presaleProxy));
 
         // 4. Deploy the team's four-year vesting vault with a one-year cliff.
-        TeamVesting teamVesting = new TeamVesting(
-            IERC20(address(regalium)),
-            teamBeneficiary,
-            teamFunding
-        );
+        TeamVesting teamVesting = new TeamVesting(IERC20(address(regalium)), teamBeneficiary, teamFunding);
 
         // 5. Distribute the complete fixed supply and verify every destination.
-        require(
-            regalium.transfer(address(teamVesting), teamFunding),
-            "Team vesting funding failed"
-        );
-        require(
-            regalium.transfer(address(store), gameStoreFunding),
-            "GameStore funding failed"
-        );
-        require(
-            regalium.transfer(address(presale), presaleFunding),
-            "Presale funding failed"
-        );
+        require(regalium.transfer(address(teamVesting), teamFunding), "Team vesting funding failed");
+        require(regalium.transfer(address(store), gameStoreFunding), "GameStore funding failed");
+        require(regalium.transfer(address(presale), presaleFunding), "Presale funding failed");
 
-        require(
-            regalium.balanceOf(address(teamVesting)) == teamFunding,
-            "Team vesting balance verification failed"
-        );
-        require(
-            regalium.balanceOf(address(store)) == gameStoreFunding,
-            "GameStore balance verification failed"
-        );
-        require(
-            regalium.balanceOf(address(presale)) == presaleFunding,
-            "Presale balance verification failed"
-        );
+        require(regalium.balanceOf(address(teamVesting)) == teamFunding, "Team vesting balance verification failed");
+        require(regalium.balanceOf(address(store)) == gameStoreFunding, "GameStore balance verification failed");
+        require(regalium.balanceOf(address(presale)) == presaleFunding, "Presale balance verification failed");
         require(regalium.balanceOf(deployer) == 0, "Undistributed tokens remain");
 
         vm.stopBroadcast();
