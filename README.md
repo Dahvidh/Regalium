@@ -47,7 +47,7 @@ For an existing proxy upgrade, the new `outstandingLiabilityInitialized` flag de
 
 The GameStore receives a 40,000,000 RGLM reserve. A planning target of approximately $5–$10 per day for highly active, high-performing players is an economic objective, not a guaranteed on-chain payout. Actual RGLM amounts must be calculated from a defensible market-price source and a sustainable emissions budget. The trusted game operator assigns rewards after gameplay verification. The on-chain daily limits and the 1,000 / 5,000 / 10,000 player-count reserve scenarios are implemented; authoritative gameplay scoring, anti-cheat validation, and a production reward service remain outstanding before promising fixed daily earnings.
 
-The current GameStore contract enforces configured per-player and global daily RGLM caps, but it does not enforce a daily USD value. Do not advertise guaranteed dollar-denominated rewards until the trusted reward service, price methodology, and emissions model have been implemented and independently tested.
+The token's `getRglmPriceInUSD()` helper derives an implied value from the POL/USD feed and the fixed 1 POL = 2 RGLM sale ratio. It is not a DEX market quote and must not be treated as a verified market price for rewards. The current GameStore contract enforces configured per-player and global daily RGLM caps, but it does not enforce a daily USD value. Do not advertise guaranteed dollar-denominated rewards until the trusted reward service, price methodology, and emissions model have been implemented and independently tested.
 
 ### Reward Reserve Scenario Calculator
 
@@ -113,7 +113,7 @@ Never paste or commit your private key into the repository. Use a secure environ
 
 ## Testing and Security
 
-Run `forge fmt`, `forge build`, and `forge test` before deployment. The team vesting tests should cover the cliff, linear vesting, releases, and full vesting at four years. The presale tests separately fund the mock presale inventory.
+Run `forge fmt`, `forge build`, and `forge test` before deployment. Team vesting regression tests verify the 25% one-year cliff, linear vesting of the remaining 75%, and that vested amounts never exceed the allocation immediately before the four-year end. Presale tests cover disabled-by-default activation, pausing, permanent closure, unsold-token recovery, and proxy storage preservation.
 
 This repository is for development and experimentation; obtain an independent security review before production deployment. These source changes do not alter or mint tokens for an already deployed token contract. A new fixed-supply token deployment is required to create the 100,000,000 RGLM supply, and all ecosystem contracts/integrations must then point to that new token address. The deployment script has not been executed against a live network as part of these source changes.
 
