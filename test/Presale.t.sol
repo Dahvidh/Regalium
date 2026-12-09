@@ -9,14 +9,12 @@ import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 contract PresaleMockToken is IERC20 {
     mapping(address => uint256) public override balanceOf;
     mapping(address => mapping(address => uint256)) public override allowance;
-
     uint256 public override totalSupply;
 
     function transfer(address to, uint256 amount) external override returns (bool) {
         balanceOf[msg.sender] -= amount;
         balanceOf[to] += amount;
         emit Transfer(msg.sender, to, amount);
-
         return true;
     }
 
@@ -55,8 +53,7 @@ contract PresaleUpgradeableTest is Test {
     address public owner = address(this);
     address public buyer = address(0xBEEF);
     address public attacker = address(0xBAD);
-
-    /* * The test contract is the treasury because: * * owner = address(this) * * When the Presale sends POL to the treasury, * this contract must be able to receive native currency. */
+    address public recoveryRecipient = address(0xCAFE);
 
     receive() external payable {}
 
@@ -67,19 +64,20 @@ contract PresaleUpgradeableTest is Test {
         ERC1967Proxy proxy = new ERC1967Proxy(address(implementation), initializationData);
         presale = Presale(address(proxy));
 
-        // Give the presale enough RGLM for purchases.
-
         token.mint(address(presale), 1_000_000e18);
-
-        // Give buyer POL for testing.
-
         vm.deal(buyer, 100 ether);
+    }
+
+    function _activateSale() internal {
+        presale.setSaleActive(true);
     }
 
     function testInitializesCorrectly() public view {
         assertEq(address(presale.token()), address(token));
         assertEq(presale.owner(), owner);
         assertEq(presale.rate(), 2);
+        assertFalse(presale.saleActive());
+        assertFalse(presale.saleClosed());
     }
 
     function testCannotInitializeTwice() public {
@@ -87,27 +85,45 @@ contract PresaleUpgradeableTest is Test {
         presale.initialize(address(token), owner);
     }
 
+    function testOnlyOwnerCanActivateSale() public {
+        vm.prank(attacker);
+        vm.expectRevert();
+        presale.setSaleActive(true);
+
+        presale.setSaleActive(true);
+        assertTrue(presale.saleActive());
+    }
+
+    function testPurchaseFailsWhileSaleIsClosed() public {
+        vm.prank(buyer);
+        vm.expectRevert("Sale is not active");
+        presale.buyTokens{value: 1 ether}();
+    }
+
     function testPurchaseWorks() public {
+        _activateSale();
         uint256 buyerBalanceBefore = token.balanceOf(buyer);
         vm.prank(buyer);
         presale.buyTokens{value: 1 ether}();
-        uint256 buyerBalanceAfter = token.balanceOf(buyer);
-        assertEq(buyerBalanceAfter - buyerBalanceBefore, 2 ether);
+        assertEq(token.balanceOf(buyer) - buyerBalanceBefore, 2 ether);
     }
 
     function testPurchaseSendsPOLToPresale() public {
+        _activateSale();
         vm.prank(buyer);
         presale.buyTokens{value: 1 ether}();
         assertEq(address(presale).balance, 1 ether);
     }
 
     function testPurchaseFailsWithNoPOL() public {
+        _activateSale();
         vm.prank(buyer);
         vm.expectRevert("Send POL to buy tokens");
         presale.buyTokens();
     }
 
     function testPurchaseFailsWhenInsufficientTokens() public {
+        _activateSale();
         uint256 balance = token.balanceOf(address(presale));
         vm.prank(address(presale));
         token.transfer(address(0x1234), balance);
@@ -123,12 +139,55 @@ contract PresaleUpgradeableTest is Test {
     }
 
     function testOwnerCanWithdrawPOL() public {
+        _activateSale();
         vm.prank(buyer);
         presale.buyTokens{value: 1 ether}();
         uint256 ownerBalanceBefore = owner.balance;
         presale.withdraw();
         assertEq(owner.balance, ownerBalanceBefore + 1 ether);
         assertEq(address(presale).balance, 0);
+    }
+
+    function testOnlyOwnerCanCloseSale() public {
+        vm.prank(attacker);
+        vm.expectRevert();
+        presale.closeSale();
+    }
+
+    function testPermanentClosureStopsPurchasesAndReactivation() public {
+        _activateSale();
+        presale.closeSale();
+
+        assertFalse(presale.saleActive());
+        assertTrue(presale.saleClosed());
+
+        vm.prank(buyer);
+        vm.expectRevert("Sale is not active");
+        presale.buyTokens{value: 1 ether}();
+
+        vm.expectRevert("Sale permanently closed");
+        presale.setSaleActive(true);
+    }
+
+    function testCannotWithdrawUnsoldTokensBeforePermanentClosure() public {
+        vm.expectRevert("Sale is not closed");
+        presale.withdrawUnsoldTokens(recoveryRecipient);
+    }
+
+    function testOwnerCanRecoverUnsoldTokensAfterPermanentClosure() public {
+        uint256 unsold = token.balanceOf(address(presale));
+        presale.closeSale();
+        presale.withdrawUnsoldTokens(recoveryRecipient);
+
+        assertEq(token.balanceOf(recoveryRecipient), unsold);
+        assertEq(token.balanceOf(address(presale)), 0);
+    }
+
+    function testNonOwnerCannotRecoverUnsoldTokens() public {
+        presale.closeSale();
+        vm.prank(attacker);
+        vm.expectRevert();
+        presale.withdrawUnsoldTokens(recoveryRecipient);
     }
 
     function testOnlyOwnerCanUpgrade() public {
@@ -146,19 +205,25 @@ contract PresaleUpgradeableTest is Test {
         assertEq(upgraded.version(), 2);
     }
 
-    function testUpgradePreservesStorage() public {
+    function testUpgradePreservesStorageAndSaleState() public {
+        _activateSale();
         uint256 originalRate = presale.rate();
         address originalToken = address(presale.token());
         address originalOwner = presale.owner();
+
         PresaleV2 implementationV2 = new PresaleV2();
         presale.upgradeToAndCall(address(implementationV2), "");
         PresaleV2 upgraded = PresaleV2(address(presale));
+
         assertEq(upgraded.rate(), originalRate);
         assertEq(address(upgraded.token()), originalToken);
         assertEq(upgraded.owner(), originalOwner);
+        assertTrue(upgraded.saleActive());
+        assertFalse(upgraded.saleClosed());
     }
 
     function testPurchaseStillWorksAfterUpgrade() public {
+        _activateSale();
         PresaleV2 implementationV2 = new PresaleV2();
         presale.upgradeToAndCall(address(implementationV2), "");
         uint256 beforeBalance = token.balanceOf(buyer);
@@ -167,4 +232,3 @@ contract PresaleUpgradeableTest is Test {
         assertEq(token.balanceOf(buyer), beforeBalance + 2 ether);
     }
 }
-
