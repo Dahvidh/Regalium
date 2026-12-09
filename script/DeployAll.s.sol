@@ -47,8 +47,10 @@ contract DeployAll is Script {
 
         vm.startBroadcast(deployerPrivateKey);
 
-        // Chainlink MATIC/USD feed. Verify for the target network before deployment.
-        address maticUsdFeed = 0x565Ffe93b3b9EF5Ffc0e0e3ee2b6B7f43f31ff29;
+        // Supply a verified network feed. For Polygon Amoy tests, deploy the
+        // Amoy-only mock with DeployAmoyMockFeed.s.sol and pass its address.
+        address maticUsdFeed = vm.envAddress("MATIC_USD_FEED");
+        require(maticUsdFeed != address(0), "MATIC_USD_FEED is required");
 
         // 1. Deploy the fixed-supply token. The deployer initially receives all 100m.
         RegaliumToken regalium = new RegaliumToken(maticUsdFeed);
