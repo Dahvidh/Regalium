@@ -130,7 +130,6 @@ contract GameStoreUpgradeableTest is Test {
         store.setRewardLimits(1_000e18, 10_000e18);
     }
 
-
     function testLegacyProxyRequiresLiabilityMigrationBeforeWithdrawals() public {
         LegacyGameStore legacyImplementation = new LegacyGameStore();
         bytes memory initData = abi.encodeCall(LegacyGameStore.initialize, (address(token), owner));
