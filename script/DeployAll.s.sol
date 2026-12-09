@@ -30,8 +30,13 @@ contract DeployAll is Script {
         require(teamAllocation > 0, "TEAM_ALLOCATION must be greater than zero");
         require(gameStoreAllocation > 0, "GAMESTORE_ALLOCATION must be greater than zero");
         require(presaleAllocation > 0, "PRESALE_ALLOCATION must be greater than zero");
-        require(teamAllocation + gameStoreAllocation + presaleAllocation == MAX_SUPPLY, "Allocations must total MAX_SUPPLY");
-        require(teamAllocation == 40_000_000 && gameStoreAllocation == 40_000_000 && presaleAllocation == 20_000_000, "Allocations must preserve 40/40/20 split");
+        require(
+            teamAllocation + gameStoreAllocation + presaleAllocation == MAX_SUPPLY, "Allocations must total MAX_SUPPLY"
+        );
+        require(
+            teamAllocation == 40_000_000 && gameStoreAllocation == 40_000_000 && presaleAllocation == 20_000_000,
+            "Allocations must preserve 40/40/20 split"
+        );
 
         uint256 teamFunding = teamAllocation * TOKEN_UNIT;
         uint256 gameStoreFunding = gameStoreAllocation * TOKEN_UNIT;
