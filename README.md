@@ -49,6 +49,17 @@ The GameStore receives a 40,000,000 RGLM reserve. A planning target of approxima
 
 The current GameStore contract enforces configured per-player and global daily RGLM caps, but it does not enforce a daily USD value. Do not advertise guaranteed dollar-denominated rewards until the trusted reward service, price methodology, and emissions model have been implemented and independently tested.
 
+### Reward Reserve Scenario Calculator
+
+Run the planning calculator with an assumed RGLM/USD price:
+
+```bash
+node script/reward-economics.mjs --price-usd 0.05
+node --test script/reward-economics.test.mjs
+```
+
+It compares 1,000, 5,000, and 10,000 rewarded players at $5 and $10 target values per player per day. It reports required RGLM per player, total daily emissions, estimated days of reserve coverage, and the percentage of the 40m reserve consumed over a year. The price is an explicit scenario input; the script does not fetch a market price, promise earnings, or configure on-chain limits. Run it at several plausible prices and choose sustainable caps before enabling rewards.
+
 ## Contracts (src/)
 
 - `Regalium.sol` — `RegaliumToken`: ERC20 token, fixed 100,000,000 RGLM supply, Chainlink price-feed integration, and helper price-view functions.
