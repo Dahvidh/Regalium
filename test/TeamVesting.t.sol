@@ -16,7 +16,7 @@ contract TeamVestingTest is Test {
     TeamVestingMockToken internal token;
     TeamVesting internal vesting;
     address internal beneficiary = address(0xBEEF);
-    uint256 internal allocation = 20_000_000 ether;
+    uint256 internal allocation = 40_000_000 ether;
     uint256 internal startTime = 1_800_000_000;
 
     function setUp() public {
