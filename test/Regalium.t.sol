@@ -65,13 +65,13 @@ contract RegaliumTokenTest is Test {
     }
 
     function testMaxSupplyIsCorrect() public view {
-        uint256 expectedSupply = 50_000_000 * 1e18;
+        uint256 expectedSupply = 100_000_000 * 1e18;
 
         assertEq(token.totalSupply(), expectedSupply);
     }
 
     function testDeployerReceivesInitialSupply() public view {
-        uint256 expectedSupply = 50_000_000 * 1e18;
+        uint256 expectedSupply = 100_000_000 * 1e18;
 
         assertEq(token.balanceOf(deployer), expectedSupply);
     }
