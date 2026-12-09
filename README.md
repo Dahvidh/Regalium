@@ -95,6 +95,7 @@ Set the allocation values as whole-token RGLM amounts (not wei). These values im
 
 ```bash
 export PRIVATE_KEY=<your_deployer_private_key>
+export EXPECTED_CHAIN_ID=80002
 export TEAM_BENEFICIARY=<your_team_multisig_wallet_address>
 export GAME_OPERATOR=<trusted_game_backend_signer_address>
 export TEAM_ALLOCATION=40000000
