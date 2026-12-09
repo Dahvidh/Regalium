@@ -14,7 +14,7 @@ fs_permissions = [{ access = "read", path = ".env" }]
 polygon_amoy = "${RPC_URL}"
 
 [etherscan]
-polygonMumbai = { key = "${ETHERSCAN_API_KEY}" }
+polygonAmoy = { key = "${ETHERSCAN_API_KEY}", url = "https://api-amoy.polygonscan.com/api" }
 
 
 # See more config options https://github.com/foundry-rs/foundry/blob/master/crates/config/README.md#all-options
