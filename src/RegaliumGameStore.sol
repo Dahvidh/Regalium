@@ -9,6 +9,10 @@ import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
 
+interface IRegaliumAccessController {
+    function hasRole(bytes32 role, address account) external view returns (bool);
+}
+
 contract GameStore is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     using SafeERC20 for IERC20;
 
@@ -29,10 +33,14 @@ contract GameStore is Initializable, UUPSUpgradeable, OwnableUpgradeable {
     mapping(address => uint256) public playerRewardDay;
     uint256 public totalOutstandingRewards;
     bool public outstandingLiabilityInitialized;
+    address public accessController;
+
+    bytes32 public constant GAME_OPERATOR_ROLE = keccak256("GAME_OPERATOR_ROLE");
 
     event RewardWithdrawn(address indexed user, uint256 amount);
     event RewardAssigned(address indexed user, uint256 amount, uint256 indexed day);
     event RewardLimitsUpdated(uint256 dailyPlayerCap, uint256 dailyGlobalCap);
+    event AccessControllerUpdated(address indexed accessController);
 
     modifier nonReentrant() {
         require(_reentrancyStatus != _ENTERED, "ReentrancyGuard: reentrant call");
@@ -52,6 +60,24 @@ contract GameStore is Initializable, UUPSUpgradeable, OwnableUpgradeable {
 
     /// @notice One-time migration for an existing proxy: supply the sum of all users' accrued rewards.
     /// The owner must calculate this from the pre-upgrade rewards mapping before enabling assignments.
+    function setAccessController(address controller) external onlyOwner {
+        require(controller.code.length > 0, "Invalid access controller");
+        accessController = controller;
+        emit AccessControllerUpdated(controller);
+    }
+
+    modifier onlyRewardOperator() {
+        if (accessController == address(0)) {
+            require(msg.sender == owner(), "Not authorized reward operator");
+        } else {
+            require(
+                IRegaliumAccessController(accessController).hasRole(GAME_OPERATOR_ROLE, msg.sender),
+                "Not authorized reward operator"
+            );
+        }
+        _;
+    }
+
     function initializeOutstandingRewards(uint256 legacyOutstanding) external onlyOwner {
         require(!outstandingLiabilityInitialized, "Liability already initialized");
         require(token.balanceOf(address(this)) >= legacyOutstanding, "Legacy liabilities exceed reserve");
@@ -70,7 +96,7 @@ contract GameStore is Initializable, UUPSUpgradeable, OwnableUpgradeable {
 
     /// @notice Assign rewards after the game backend has verified gameplay and anti-cheat checks.
     /// This contract enforces per-wallet and ecosystem-wide daily RGLM limits.
-    function rewardUser(address user, uint256 amount) external onlyOwner {
+    function rewardUser(address user, uint256 amount) external onlyRewardOperator {
         require(user != address(0), "Invalid user");
         require(amount > 0, "Invalid amount");
         require(outstandingLiabilityInitialized, "Outstanding liabilities not initialized");
