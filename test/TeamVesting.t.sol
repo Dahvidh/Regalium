@@ -40,8 +40,16 @@ contract TeamVestingTest is Test {
 
     function testRemainingSeventyFivePercentVestsLinearlyAfterCliff() public {
         vm.warp(startTime + 365 days + 365 days);
-        uint256 expected = allocation / 4 + (allocation * 365 days) / (3 * 365 days);
-        assertEq(vesting.vestedAmount(block.timestamp), expected);
+        assertEq(vesting.vestedAmount(block.timestamp), allocation / 2);
+    }
+
+    function testVestingNeverExceedsTotalAllocationBeforeEnd() public view {
+        uint256 oneDayBeforeEnd = vesting.end() - 1;
+        uint256 expected = allocation / 4
+            + ((allocation - allocation / 4) * (3 * 365 days - 1)) / (3 * 365 days);
+
+        assertEq(vesting.vestedAmount(oneDayBeforeEnd), expected);
+        assertLt(vesting.vestedAmount(oneDayBeforeEnd), allocation);
     }
 
     function testBeneficiaryCanReleaseVestedTokens() public {
