@@ -87,14 +87,8 @@ contract GameStore is Initializable, UUPSUpgradeable, OwnableUpgradeable {
             playerRewardsAssignedToday[user] = 0;
         }
 
-        require(
-            playerRewardsAssignedToday[user] + amount <= dailyPlayerRewardCap,
-            "Daily player reward limit exceeded"
-        );
-        require(
-            globalRewardsAssignedToday + amount <= dailyGlobalRewardCap,
-            "Daily global reward limit exceeded"
-        );
+        require(playerRewardsAssignedToday[user] + amount <= dailyPlayerRewardCap, "Daily player reward limit exceeded");
+        require(globalRewardsAssignedToday + amount <= dailyGlobalRewardCap, "Daily global reward limit exceeded");
         require(
             token.balanceOf(address(this)) >= totalOutstandingRewards + amount,
             "Insufficient uncommitted reward reserve"
