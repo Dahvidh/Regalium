@@ -42,12 +42,13 @@ contract DeployAll is Script {
         uint256 gameStoreFunding = gameStoreAllocation * TOKEN_UNIT;
         uint256 presaleFunding = presaleAllocation * TOKEN_UNIT;
 
-        vm.startBroadcast(deployerPrivateKey);
-
-        // Supply a verified network feed. For Polygon Amoy tests, deploy the
-        // Amoy-only mock with DeployAmoyMockFeed.s.sol and pass its address.
+        // Supply a deployed, verified network feed. For Polygon Amoy tests,
+        // deploy the Amoy-only mock with DeployAmoyMockFeed.s.sol first.
         address maticUsdFeed = vm.envAddress("MATIC_USD_FEED");
         require(maticUsdFeed != address(0), "MATIC_USD_FEED is required");
+        require(maticUsdFeed.code.length > 0, "MATIC_USD_FEED must be a contract");
+
+        vm.startBroadcast(deployerPrivateKey);
 
         // 1. Deploy the fixed-supply token. The deployer initially receives all 100m.
         RegaliumToken regalium = new RegaliumToken(maticUsdFeed);
