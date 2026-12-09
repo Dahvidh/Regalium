@@ -2,7 +2,6 @@
 pragma solidity ^0.8.26;
 
 import "@openzeppelin/contracts/access/AccessControl.sol";
-import "./interfaces/IRegaliumToken.sol";
 
 contract RegaliumAccessControl is AccessControl {
     bytes32 public constant ADMIN_ROLE = keccak256("ADMIN_ROLE");
