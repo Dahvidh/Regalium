@@ -3,6 +3,7 @@ pragma solidity ^0.8.26;
 
 import "forge-std/Test.sol";
 import "../src/RegaliumGameStore.sol";
+import "../src/AccessControl.sol";
 
 import "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -113,6 +114,7 @@ contract GameStoreUpgradeableTest is Test {
     address public owner = address(this);
     address public player = address(0xBEEF);
     address public attacker = address(0xBAD);
+    address public gameOperator = address(0xCAFE);
 
     function setUp() public {
         token = new GameStoreMockToken();
@@ -177,6 +179,37 @@ contract GameStoreUpgradeableTest is Test {
 
         vm.expectRevert();
 
+        store.rewardUser(player, 100e18);
+    }
+
+    function testConfiguredGameOperatorCanAssignRewards() public {
+        RegaliumAccessControl controller = new RegaliumAccessControl(owner);
+        controller.grantGameOperatorRole(gameOperator);
+        store.setAccessController(address(controller));
+
+        vm.prank(gameOperator);
+        store.rewardUser(player, 100e18);
+
+        assertEq(store.rewards(player), 100e18);
+    }
+
+    function testOwnerCannotAssignRewardsAfterOperatorControllerIsConfigured() public {
+        RegaliumAccessControl controller = new RegaliumAccessControl(owner);
+        controller.grantGameOperatorRole(gameOperator);
+        store.setAccessController(address(controller));
+
+        vm.expectRevert("Not authorized reward operator");
+        store.rewardUser(player, 100e18);
+    }
+
+    function testRevokedGameOperatorCannotAssignRewards() public {
+        RegaliumAccessControl controller = new RegaliumAccessControl(owner);
+        controller.grantGameOperatorRole(gameOperator);
+        store.setAccessController(address(controller));
+        controller.revokeGameOperatorRole(gameOperator);
+
+        vm.prank(gameOperator);
+        vm.expectRevert("Not authorized reward operator");
         store.rewardUser(player, 100e18);
     }
 
