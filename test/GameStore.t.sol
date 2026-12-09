@@ -6,6 +6,10 @@ import "../src/RegaliumGameStore.sol";
 
 import "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
+import "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
+import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 contract GameStoreMockToken is IERC20 {
     mapping(address => uint256) public override balanceOf;
@@ -55,6 +59,54 @@ contract GameStoreV2 is GameStore {
     }
 }
 
+
+// This fixture reproduces the original GameStore storage layout and behavior.
+// It is used only to verify migration from an already-deployed legacy proxy.
+contract LegacyGameStore is Initializable, UUPSUpgradeable, OwnableUpgradeable {
+    using SafeERC20 for IERC20;
+
+    IERC20 public token;
+    mapping(address => uint256) public rewards;
+    uint256 private _reentrancyStatus;
+
+    uint256 private constant _NOT_ENTERED = 1;
+    uint256 private constant _ENTERED = 2;
+
+    modifier nonReentrant() {
+        require(_reentrancyStatus != _ENTERED, "ReentrancyGuard: reentrant call");
+        _reentrancyStatus = _ENTERED;
+        _;
+        _reentrancyStatus = _NOT_ENTERED;
+    }
+
+    function initialize(address tokenAddress, address initialOwner) public initializer {
+        require(tokenAddress != address(0), "Invalid token");
+        require(initialOwner != address(0), "Invalid owner");
+        __Ownable_init(initialOwner);
+        _reentrancyStatus = _NOT_ENTERED;
+        token = IERC20(tokenAddress);
+    }
+
+    function rewardUser(address user, uint256 amount) external onlyOwner {
+        require(user != address(0), "Invalid user");
+        require(amount > 0, "Invalid amount");
+        rewards[user] += amount;
+    }
+
+    function withdraw() external nonReentrant {
+        uint256 amount = rewards[msg.sender];
+        require(amount > 0, "No rewards to withdraw");
+        rewards[msg.sender] = 0;
+        token.safeTransfer(msg.sender, amount);
+    }
+
+    function _authorizeUpgrade(address) internal override onlyOwner {}
+
+    constructor() {
+        _disableInitializers();
+    }
+}
+
 contract GameStoreUpgradeableTest is Test {
     GameStore public store;
     GameStoreMockToken public token;
@@ -77,6 +129,40 @@ contract GameStoreUpgradeableTest is Test {
         // Fund GameStore with RGLM.
         token.mint(address(store), 1_000_000e18);
         store.setRewardLimits(1_000e18, 10_000e18);
+    }
+
+    
+    function testLegacyProxyRequiresLiabilityMigrationBeforeWithdrawals() public {
+        LegacyGameStore legacyImplementation = new LegacyGameStore();
+        bytes memory initData = abi.encodeCall(
+            LegacyGameStore.initialize,
+            (address(token), owner)
+        );
+        ERC1967Proxy legacyProxy = new ERC1967Proxy(address(legacyImplementation), initData);
+        LegacyGameStore legacyStore = LegacyGameStore(address(legacyProxy));
+
+        token.mint(address(legacyStore), 1_000e18);
+        legacyStore.rewardUser(player, 300e18);
+
+        GameStore newImplementation = new GameStore();
+        legacyStore.upgradeToAndCall(address(newImplementation), "");
+
+        GameStore upgradedStore = GameStore(address(legacyProxy));
+        assertEq(upgradedStore.rewards(player), 300e18);
+        assertFalse(upgradedStore.outstandingLiabilityInitialized());
+
+        vm.prank(player);
+        vm.expectRevert("Outstanding liabilities not initialized");
+        upgradedStore.withdraw();
+
+        upgradedStore.initializeOutstandingRewards(300e18);
+        upgradedStore.setRewardLimits(1_000e18, 10_000e18);
+
+        vm.prank(player);
+        upgradedStore.withdraw();
+
+        assertEq(token.balanceOf(player), 300e18);
+        assertEq(upgradedStore.totalOutstandingRewards(), 0);
     }
 
     function testInitializesCorrectly() public view {
