@@ -9,6 +9,7 @@ contract RegaliumAccessControl is AccessControl {
     bytes32 public constant GAME_OPERATOR_ROLE = keccak256("GAME_OPERATOR_ROLE");
 
     constructor(address owner) {
+        require(owner != address(0), "Invalid admin");
         _grantRole(DEFAULT_ADMIN_ROLE, owner);
         _grantRole(ADMIN_ROLE, owner);
     }
