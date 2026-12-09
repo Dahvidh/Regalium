@@ -25,22 +25,12 @@ contract MockMaticUsdPriceFeed is AggregatorV3Interface {
         return 1;
     }
 
-    function getRoundData(uint80 roundId)
-        external
-        view
-        override
-        returns (uint80, int256, uint256, uint256, uint80)
-    {
+    function getRoundData(uint80 roundId) external view override returns (uint80, int256, uint256, uint256, uint80) {
         require(roundId == 1, "Mock round unavailable");
         return (1, mockPrice, block.timestamp, block.timestamp, 1);
     }
 
-    function latestRoundData()
-        external
-        view
-        override
-        returns (uint80, int256, uint256, uint256, uint80)
-    {
+    function latestRoundData() external view override returns (uint80, int256, uint256, uint256, uint80) {
         return (1, mockPrice, block.timestamp, block.timestamp, 1);
     }
 }
