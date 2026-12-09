@@ -33,7 +33,7 @@ export function simulate(priceUsd) {
     const perPlayer = ceilDiv(targetUsd * USD_SCALE * TOKEN_SCALE, price);
     const dailyTotal = perPlayer * players;
     const runwayDaysScaled = (GAMESTORE_RESERVE * 1_000_000n) / dailyTotal;
-    const annualReservePctScaled = (dailyTotal * 365n * 10_000n * 1_000_000n) / GAMESTORE_RESERVE;
+    const annualReservePctScaled = (dailyTotal * 365n * 100n * 1_000_000n) / GAMESTORE_RESERVE;
     return {
       players,
       targetUsd,
