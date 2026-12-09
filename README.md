@@ -37,9 +37,9 @@ The upgradeable GameStore now enforces two owner-configured limits on newly assi
 - A maximum RGLM amount per player per UTC day.
 - A maximum total RGLM amount across all players per UTC day.
 
-The owner configures both limits with `setRewardLimits(playerCap, globalCap)`, using 18-decimal token units. Setting either limit to zero pauses new reward assignments. Limits reset automatically at the next UTC day. Existing accrued player balances remain withdrawable and are not erased by a limit change. The contract also tracks total outstanding reward liabilities and only assigns a new reward when the token balance covers all outstanding liabilities plus the new assignment.
+The owner configures both limits with `setRewardLimits(playerCap, globalCap)`, using 18-decimal token units. The configured access controller grants `GAME_OPERATOR_ROLE` to the trusted game backend signer; only that role can call `rewardUser` after controller configuration. Setting either limit to zero pauses new reward assignments. Limits reset automatically at the next UTC day. Existing accrued player balances remain withdrawable and are not erased by a limit change. The contract also tracks total outstanding reward liabilities and only assigns a new reward when the token balance covers all outstanding liabilities plus the new assignment.
 
-The owner-only `rewardUser` function should only be called after the game backend verifies match results, eligibility, and anti-cheat checks. The contract does not independently verify gameplay or calculate USD values. The $5–$10/day target must be translated into RGLM by a trusted reward service using a documented price methodology; it is not a guaranteed payout.
+The `rewardUser` function is restricted to the `GAME_OPERATOR_ROLE` on the configured access controller. The deploy script grants this role to `GAME_OPERATOR`; the admin can revoke or re-grant it. The owner still controls reward limits, access-controller configuration, and upgrades. The reward operator should only submit assignments after the game backend verifies match results, eligibility, and anti-cheat checks. The contract does not independently verify gameplay or calculate USD values. The $5–$10/day target must be translated into RGLM by a trusted reward service using a documented price methodology; it is not a guaranteed payout.
 
 For an existing proxy upgrade, the new `outstandingLiabilityInitialized` flag defaults to false. Withdrawals and new reward assignments are blocked until migration is complete. Before enabling withdrawals or rewards, the owner must sum every player's existing `rewards(address)` balance off-chain and call `initializeOutstandingRewards(sum)` exactly once. The call reverts if the GameStore token balance cannot cover that legacy liability. Then configure non-zero limits with `setRewardLimits`. Existing storage declarations are preserved and the new state is appended. Review the storage layout and run the full Foundry upgrade tests before authorizing an upgrade.
 
@@ -55,7 +55,7 @@ The current GameStore contract enforces configured per-player and global daily R
 - `RegaliumPresale.sol` — `Presale`: accepts native chain currency, sells RGLM at a fixed rate, and lets the owner withdraw proceeds.
 - `RegaliumGameStore.sol` — `GameStore`: tracks and distributes off-chain-earned rewards with per-player and global daily RGLM assignment caps.
 - `TeamVesting.sol` — non-upgradeable team allocation vesting vault with a one-year cliff and four-year total schedule.
-- `AccessControl.sol` — role-based access control.
+- `AccessControl.sol` — role-based access control, including a dedicated `GAME_OPERATOR_ROLE` used by GameStore reward assignments.
 
 See `script/DeployAll.s.sol` for the deployment flow.
 
@@ -85,6 +85,7 @@ Set the allocation values as whole-token RGLM amounts (not wei). These values im
 ```bash
 export PRIVATE_KEY=<your_deployer_private_key>
 export TEAM_BENEFICIARY=<your_team_multisig_wallet_address>
+export GAME_OPERATOR=<trusted_game_backend_signer_address>
 export TEAM_ALLOCATION=40000000
 export GAMESTORE_ALLOCATION=40000000
 export PRESALE_ALLOCATION=20000000
@@ -92,7 +93,7 @@ export MATIC_USD_FEED=<verified_feed_or_Amoy_mock_address>
 forge script script/DeployAll.s.sol:DeployAll --rpc-url <RPC_URL> --broadcast
 ```
 
-The script rejects zero allocations, a zero team beneficiary, or allocations that do not total exactly 100,000,000 RGLM and match the 40/40/20 split. It deploys the token, GameStore proxy, Presale proxy, and TeamVesting contract; distributes all tokens; then verifies all three destination balances and that the deployer retains zero RGLM.
+The script rejects zero allocations, a zero team beneficiary, or allocations that do not total exactly 100,000,000 RGLM and match the 40/40/20 split. It deploys the token, GameStore proxy, role-based access controller, Presale proxy, and TeamVesting contract; distributes all tokens; then verifies all three destination balances and that the deployer retains zero RGLM.
 
 The deployment script requires `MATIC_USD_FEED` to be set to a verified feed address; it no longer embeds an unverified sample address. For Polygon Amoy testing only, first deploy the clearly marked mock feed with `forge script script/DeployAmoyMockFeed.s.sol:DeployAmoyMockFeed --rpc-url $RPC_URL --broadcast`, copy its logged address into `MATIC_USD_FEED`, and then run `DeployAll.s.sol`. The mock reports a fixed $2,000 POL/USD test value and must never be used on mainnet. Production deployments must use the correct, independently verified network feed. The presale uses its fixed 1 POL = 2 RGLM rate and does not dynamically read the feed; this fixed sale rate is not a guarantee of market price or liquidity-pool value.
 
