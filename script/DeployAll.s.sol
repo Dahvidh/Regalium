@@ -11,6 +11,7 @@ import {RegaliumToken} from "src/Regalium.sol";
 import {GameStore} from "src/RegaliumGameStore.sol";
 import {Presale} from "src/RegaliumPresale.sol";
 import {TeamVesting} from "src/TeamVesting.sol";
+import {RegaliumAccessControl} from "src/AccessControl.sol";
 
 contract DeployAll is Script {
     uint256 internal constant TOKEN_UNIT = 1e18;
@@ -25,8 +26,10 @@ contract DeployAll is Script {
         uint256 gameStoreAllocation = vm.envUint("GAMESTORE_ALLOCATION");
         uint256 presaleAllocation = vm.envUint("PRESALE_ALLOCATION");
         address teamBeneficiary = vm.envAddress("TEAM_BENEFICIARY");
+        address gameOperator = vm.envAddress("GAME_OPERATOR");
 
         require(teamBeneficiary != address(0), "Invalid team beneficiary");
+        require(gameOperator != address(0), "Invalid game operator");
         require(teamAllocation > 0, "TEAM_ALLOCATION must be greater than zero");
         require(gameStoreAllocation > 0, "GAMESTORE_ALLOCATION must be greater than zero");
         require(presaleAllocation > 0, "PRESALE_ALLOCATION must be greater than zero");
@@ -59,6 +62,11 @@ contract DeployAll is Script {
         ERC1967Proxy gameStoreProxy = new ERC1967Proxy(address(gameStoreImplementation), gameStoreInitData);
         GameStore store = GameStore(address(gameStoreProxy));
 
+        // Deploy role controller and authorize the trusted gameplay reward signer.
+        RegaliumAccessControl accessControl = new RegaliumAccessControl(deployer);
+        accessControl.grantGameOperatorRole(gameOperator);
+        store.setAccessController(address(accessControl));
+
         // 3. Deploy Presale implementation and proxy.
         Presale presaleImplementation = new Presale();
         bytes memory presaleInitData = abi.encodeCall(Presale.initialize, (address(regalium), deployer));
@@ -87,6 +95,8 @@ contract DeployAll is Script {
         console.log("Regalium Token:", address(regalium));
         console.log("GameStore Implementation:", address(gameStoreImplementation));
         console.log("GameStore Proxy:", address(store));
+        console.log("Access Control:", address(accessControl));
+        console.log("Game Operator:", gameOperator);
         console.log("Presale Implementation:", address(presaleImplementation));
         console.log("Presale Proxy:", address(presale));
         console.log("Team Vesting Contract:", address(teamVesting));
