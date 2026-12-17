@@ -1,0 +1,104 @@
+name: Deploy Regalium to Polygon Amoy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regalium-amoy-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy-amoy:
+    name: Test and deploy to Polygon Amoy
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+      RPC_URL: ${{ secrets.POLYGON_AMOY_RPC_URL }}
+      EXPECTED_CHAIN_ID: "80002"
+      TEAM_BENEFICIARY: "0xbe7F35F7bE3Ac86f735EdFc163a00444f1e5E733"
+      GAME_OPERATOR: "0x25D1580EA4d5aCDd81c7ad2E4980003a6fb150fD"
+      TEAM_ALLOCATION: "40000000"
+      GAMESTORE_ALLOCATION: "40000000"
+      PRESALE_ALLOCATION: "20000000"
+      FOUNDRY_DISABLE_NIGHTLY_WARNING: "1"
+
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Check required secrets and deployer identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${PRIVATE_KEY}" || -z "${RPC_URL}" ]]; then
+            echo "::error::Add DEPLOYER_PRIVATE_KEY and POLYGON_AMOY_RPC_URL in GitHub Actions Secrets."
+            exit 1
+          fi
+          actual_address="$(cast wallet address --private-key "$PRIVATE_KEY")"
+          expected_address="0x89eAaE0B14B41e5b1AB631B076c3e1cAF185a18F"
+          if [[ "${actual_address,,}" != "${expected_address,,}" ]]; then
+            echo "::error::The configured private key does not match the confirmed deployer address."
+            exit 1
+          fi
+          echo "Deployer identity confirmed."
+
+      - name: Confirm Polygon Amoy network
+        shell: bash
+        run: |
+          set -euo pipefail
+          chain_id="$(cast chain-id --rpc-url "$RPC_URL")"
+          if [[ "$chain_id" != "80002" ]]; then
+            echo "::error::RPC endpoint is not Polygon Amoy (chain ID 80002)."
+            exit 1
+          fi
+          echo "Connected to Polygon Amoy (80002)."
+          cast balance 0x89eAaE0B14B41e5b1AB631B076c3e1cAF185a18F --rpc-url "$RPC_URL" --ether
+
+      - name: Build contracts
+        run: forge build
+
+      - name: Run contract tests
+        run: forge test -vv
+
+      - name: Deploy Amoy-only mock price feed
+        id: mock-feed
+        shell: bash
+        run: |
+          set -euo pipefail
+          forge script script/DeployAmoyMockFeed.s.sol:DeployAmoyMockFeed --rpc-url polygon_amoy --broadcast -vvvv 2>&1 | tee mock-feed-deployment.log
+          feed_address="$(grep -Eo 'TEST-ONLY Amoy mock feed: 0x[a-fA-F0-9]{40}' mock-feed-deployment.log | tail -n 1 | awk '{print $NF}')"
+          if [[ -z "$feed_address" ]]; then
+            echo "::error::Could not read the mock price feed address from deployment output."
+            exit 1
+          fi
+          echo "address=$feed_address" >> "$GITHUB_OUTPUT"
+          echo "Mock price feed deployed: $feed_address"
+
+      - name: Deploy Regalium token system
+        shell: bash
+        env:
+          MATIC_USD_FEED: ${{ steps.mock-feed.outputs.address }}
+        run: |
+          set -euo pipefail
+          forge script script/DeployAll.s.sol:DeployAll --rpc-url polygon_amoy --broadcast -vvvv 2>&1 | tee regalium-deployment.log
+          grep -E 'Regalium Deployment Complete|Regalium Token:|GameStore Proxy:|Access Control:|Presale Proxy:|Team Vesting Contract:|Team Beneficiary:|Game Operator:' regalium-deployment.log
+
+      - name: Save deployment logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regalium-amoy-deployment-logs
+          path: |
+            mock-feed-deployment.log
+            regalium-deployment.log
+          if-no-files-found: ignore
+          retention-days: 30
