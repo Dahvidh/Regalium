@@ -1,0 +1,102 @@
+name: Upgrade Regalium Proxy on Polygon Amoy
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which existing proxy should be upgraded?"
+        required: true
+        type: choice
+        options:
+          - gamestore
+          - presale
+      proxy_address:
+        description: "Existing proxy address (NOT the implementation address)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regalium-amoy-upgrade
+  cancel-in-progress: false
+
+jobs:
+  upgrade-amoy:
+    name: Test and upgrade selected proxy
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+      RPC_URL: ${{ secrets.POLYGON_AMOY_RPC_URL }}
+      EXPECTED_CHAIN_ID: "80002"
+      UPGRADE_TARGET: ${{ inputs.target }}
+      PROXY_ADDRESS: ${{ inputs.proxy_address }}
+      FOUNDRY_DISABLE_NIGHTLY_WARNING: "1"
+
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Validate secrets, owner and Polygon Amoy
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${PRIVATE_KEY}" || -z "${RPC_URL}" ]]; then
+            echo "::error::DEPLOYER_PRIVATE_KEY and POLYGON_AMOY_RPC_URL are required."
+            exit 1
+          fi
+          actual_address="$(cast wallet address --private-key "$PRIVATE_KEY")"
+          expected_address="0x89eAaE0B14B41e5b1AB631B076c3e1cAF185a18F"
+          if [[ "${actual_address,,}" != "${expected_address,,}" ]]; then
+            echo "::error::Configured key does not match the approved deployer."
+            exit 1
+          fi
+          chain_id="$(cast chain-id --rpc-url "$RPC_URL")"
+          if [[ "$chain_id" != "80002" ]]; then
+            echo "::error::RPC endpoint is not Polygon Amoy (80002)."
+            exit 1
+          fi
+          cast code "$PROXY_ADDRESS" --rpc-url "$RPC_URL" | grep -qv '^0x$' || {
+            echo "::error::No contract exists at the supplied proxy address."
+            exit 1
+          }
+          echo "Deployer and Amoy network validated."
+
+      - name: Build contracts
+        run: forge build
+
+      - name: Run contract tests
+        run: forge test -vv
+
+      - name: Review compiled storage layouts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p upgrade-review
+          forge inspect src/RegaliumGameStore.sol:GameStore storage-layout > upgrade-review/gamestore-storage-layout.txt
+          forge inspect src/RegaliumPresale.sol:Presale storage-layout > upgrade-review/presale-storage-layout.txt
+          echo "Compiled storage layouts saved for review. Confirm compatibility with the currently deployed implementation before approving an upgrade."
+
+      - name: Upgrade existing proxy
+        shell: bash
+        run: |
+          set -euo pipefail
+          forge script script/UpgradeAmoy.s.sol:UpgradeAmoy --rpc-url polygon_amoy --broadcast -vvvv 2>&1 | tee proxy-upgrade.log
+
+      - name: Save upgrade logs and storage layouts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regalium-amoy-proxy-upgrade
+          path: |
+            proxy-upgrade.log
+            upgrade-review/
+          if-no-files-found: ignore
+          retention-days: 30
