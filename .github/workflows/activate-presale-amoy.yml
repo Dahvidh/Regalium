@@ -69,7 +69,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          forge script script/ActivatePresaleAmoy.s.sol:ActivatePresaleAmoy --rpc-url "$RPC_URL" --broadcast -vvvv 2>&1 | tee presale-activation.log
+          forge script script/ActivatePresaleAmoy.s.sol:ActivatePresaleAmoy --rpc-url "$RPC_URL" --priority-gas-price 30000000000 --broadcast -vvvv 2>&1 | tee presale-activation.log
           grep -E 'PRESALE ACTIVE:|PRESALE PROXY:|RGLM TOKEN:|TREASURY:|RATE:|INVENTORY' presale-activation.log
 
       - name: Save activation logs
