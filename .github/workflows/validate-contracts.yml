@@ -1,0 +1,43 @@
+name: Validate Regalium Contracts
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "script/**"
+      - "test/**"
+      - "foundry.toml"
+      - "lib/**"
+      - ".github/workflows/validate-contracts.yml"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Format, build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Check Solidity formatting
+        run: forge fmt --check
+
+      - name: Build contracts
+        run: forge build
+
+      - name: Run contract tests
+        run: forge test -vv
