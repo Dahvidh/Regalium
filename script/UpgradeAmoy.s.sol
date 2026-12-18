@@ -31,8 +31,7 @@ interface IPresaleUpgradeState {
 }
 
 contract UpgradeAmoy is Script {
-    bytes32 private constant IMPLEMENTATION_SLOT =
-        0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc;
+    bytes32 private constant IMPLEMENTATION_SLOT = 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc;
 
     function run() external {
         require(block.chainid == vm.envUint("EXPECTED_CHAIN_ID"), "Unexpected chain");
