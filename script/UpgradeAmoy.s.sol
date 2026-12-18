@@ -51,16 +51,43 @@ contract UpgradeAmoy is Script {
         vm.startBroadcast(privateKey);
 
         if (keccak256(bytes(target)) == keccak256(bytes("gamestore"))) {
-            _upgradeGameStore(proxy, target);
+            IGameStoreUpgradeState store = IGameStoreUpgradeState(proxy);
+            address tokenBefore = store.token();
+            address controllerBefore = store.accessController();
+            uint256 playerCapBefore = store.dailyPlayerRewardCap();
+            uint256 globalCapBefore = store.dailyGlobalRewardCap();
+            uint256 liabilitiesBefore = store.totalOutstandingRewards();
+            bool initializedBefore = store.outstandingLiabilityInitialized();
+
             newImplementation = address(new GameStore());
+            IUUPSProxyUpgrade(proxy).upgradeToAndCall(newImplementation, bytes(""));
+
+            require(store.token() == tokenBefore, "GameStore token changed");
+            require(store.accessController() == controllerBefore, "GameStore access controller changed");
+            require(store.dailyPlayerRewardCap() == playerCapBefore, "GameStore player cap changed");
+            require(store.dailyGlobalRewardCap() == globalCapBefore, "GameStore global cap changed");
+            require(store.totalOutstandingRewards() == liabilitiesBefore, "GameStore liabilities changed");
+            require(store.outstandingLiabilityInitialized() == initializedBefore, "GameStore liability flag changed");
         } else if (keccak256(bytes(target)) == keccak256(bytes("presale"))) {
-            _upgradePresale(proxy);
+            IPresaleUpgradeState sale = IPresaleUpgradeState(proxy);
+            address tokenBefore = sale.token();
+            uint256 rateBefore = sale.rate();
+            address treasuryBefore = sale.treasury();
+            bool activeBefore = sale.saleActive();
+            bool closedBefore = sale.saleClosed();
+
             newImplementation = address(new Presale());
+            IUUPSProxyUpgrade(proxy).upgradeToAndCall(newImplementation, bytes(""));
+
+            require(sale.token() == tokenBefore, "Presale token changed");
+            require(sale.rate() == rateBefore, "Presale rate changed");
+            require(sale.treasury() == treasuryBefore, "Presale treasury changed");
+            require(sale.saleActive() == activeBefore, "Presale active state changed");
+            require(sale.saleClosed() == closedBefore, "Presale closed state changed");
         } else {
             revert("UPGRADE_TARGET must be gamestore or presale");
         }
 
-        IUUPSProxyUpgrade(proxy).upgradeToAndCall(newImplementation, bytes(""));
         vm.stopBroadcast();
 
         address currentImplementation = address(uint160(uint256(vm.load(proxy, IMPLEMENTATION_SLOT))));
@@ -74,29 +101,5 @@ contract UpgradeAmoy is Script {
         console.log("Previous implementation:", oldImplementation);
         console.log("New implementation:", newImplementation);
         console.log("Owner:", broadcaster);
-    }
-
-    function _upgradeGameStore(address proxy, string memory) private view {
-        IGameStoreUpgradeState store = IGameStoreUpgradeState(proxy);
-        address tokenBefore = store.token();
-        address controllerBefore = store.accessController();
-        uint256 playerCapBefore = store.dailyPlayerRewardCap();
-        uint256 globalCapBefore = store.dailyGlobalRewardCap();
-        uint256 liabilitiesBefore = store.totalOutstandingRewards();
-        bool initializedBefore = store.outstandingLiabilityInitialized();
-
-        // Deploying the implementation is done by the caller. Snapshot assertions
-        // are repeated after the upgrade in the dedicated post-upgrade check below.
-        tokenBefore; controllerBefore; playerCapBefore; globalCapBefore; liabilitiesBefore; initializedBefore;
-    }
-
-    function _upgradePresale(address proxy) private view {
-        IPresaleUpgradeState sale = IPresaleUpgradeState(proxy);
-        address tokenBefore = sale.token();
-        uint256 rateBefore = sale.rate();
-        address treasuryBefore = sale.treasury();
-        bool activeBefore = sale.saleActive();
-        bool closedBefore = sale.saleClosed();
-        tokenBefore; rateBefore; treasuryBefore; activeBefore; closedBefore;
     }
 }
