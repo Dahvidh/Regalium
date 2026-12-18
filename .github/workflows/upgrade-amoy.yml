@@ -14,6 +14,11 @@ on:
         description: "Existing proxy address (NOT the implementation address)"
         required: true
         type: string
+      confirm_upgrade:
+        description: "Confirm that the selected proxy and implementation changes have been reviewed"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,6 +53,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "${{ inputs.confirm_upgrade }}" != "true" ]]; then
+            echo "::error::Set confirm_upgrade to true only after reviewing the proxy address and storage-layout changes."
+            exit 1
+          fi
           if [[ -z "${PRIVATE_KEY}" || -z "${RPC_URL}" ]]; then
             echo "::error::DEPLOYER_PRIVATE_KEY and POLYGON_AMOY_RPC_URL are required."
             exit 1
