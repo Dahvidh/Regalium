@@ -1,0 +1,64 @@
+name: Export Presale Verification JSON
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Compile with repository settings
+        run: forge build --force --build-info src/RegaliumPresale.sol
+
+      - name: Extract Standard JSON Input
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          candidates = []
+          for path in Path("out/build-info").glob("*.json"):
+              data = json.loads(path.read_text())
+              build_input = data.get("input", {})
+              build_output = data.get("output", {})
+              if "src/RegaliumPresale.sol" in build_input.get("sources", {}) and                  "Presale" in build_output.get("contracts", {}).get("src/RegaliumPresale.sol", {}):
+                  candidates.append((path, build_input))
+
+          if not candidates:
+              raise SystemExit("Could not find the Presale compilation input in out/build-info.")
+
+          # Use the newest matching build-info file.
+          candidates.sort(key=lambda item: item[0].stat().st_mtime, reverse=True)
+          build_input = candidates[0][1]
+
+          settings = build_input.setdefault("settings", {})
+          settings["optimizer"] = {"enabled": True, "runs": 200}
+          settings["evmVersion"] = "paris"
+          settings["viaIR"] = True
+
+          Path("Presale.standard-input.json").write_text(
+              json.dumps(build_input, separators=(",", ":"))
+          )
+          print("Created Presale.standard-input.json")
+          print("Source units:", len(build_input.get("sources", {})))
+          print("Compiler input language:", build_input.get("language"))
+          PY
+
+      - name: Upload verification JSON
+        uses: actions/upload-artifact@v4
+        with:
+          name: presale-standard-json
+          path: Presale.standard-input.json
+          if-no-files-found: error
+          retention-days: 7
