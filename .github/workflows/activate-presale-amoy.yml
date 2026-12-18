@@ -1,0 +1,82 @@
+name: Activate Regalium Presale on Polygon Amoy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_activation:
+        description: "Confirm that the Amoy presale should accept purchases"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regalium-amoy-presale-activation
+  cancel-in-progress: false
+
+jobs:
+  activate-presale:
+    if: inputs.confirm_activation == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PRIVATE_KEY: ${{ secrets.DEPLOYER_PRIVATE_KEY }}
+      RPC_URL: ${{ secrets.POLYGON_AMOY_RPC_URL }}
+      EXPECTED_CHAIN_ID: "80002"
+      PRESALE_PROXY: "0x2bFC8a95276217d933103933fceA120B1306c4b6"
+      RGLM_TOKEN: "0xd3e8A81FABd94ee18BC55a911346822A301A9a0b"
+      EXPECTED_TREASURY: "0x89eAaE0B14B41e5b1AB631B076c3e1cAF185a18F"
+      FOUNDRY_DISABLE_NIGHTLY_WARNING: "1"
+
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Validate secrets and Amoy network
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${PRIVATE_KEY}" || -z "${RPC_URL}" ]]; then
+            echo "::error::Missing DEPLOYER_PRIVATE_KEY or POLYGON_AMOY_RPC_URL secret."
+            exit 1
+          fi
+          actual_address="$(cast wallet address --private-key "$PRIVATE_KEY")"
+          expected_address="$EXPECTED_TREASURY"
+          if [[ "${actual_address,,}" != "${expected_address,,}" ]]; then
+            echo "::error::Configured key does not match confirmed treasury/owner."
+            exit 1
+          fi
+          chain_id="$(cast chain-id --rpc-url "$RPC_URL")"
+          if [[ "$chain_id" != "$EXPECTED_CHAIN_ID" ]]; then
+            echo "::error::RPC is not Polygon Amoy (80002)."
+            exit 1
+          fi
+          echo "Deployer identity and Polygon Amoy confirmed."
+
+      - name: Build and test contracts
+        run: |
+          forge build
+          forge test -vv
+
+      - name: Activate presale after on-chain safety checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          forge script script/ActivatePresaleAmoy.s.sol:ActivatePresaleAmoy --rpc-url "$RPC_URL" --broadcast -vvvv 2>&1 | tee presale-activation.log
+          grep -E 'PRESALE ACTIVE:|PRESALE PROXY:|RGLM TOKEN:|TREASURY:|RATE:|INVENTORY' presale-activation.log
+
+      - name: Save activation logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regalium-amoy-presale-activation-logs
+          path: presale-activation.log
+          if-no-files-found: ignore
+          retention-days: 30
