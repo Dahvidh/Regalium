@@ -1,0 +1,83 @@
+name: Export Presale Proxy Verification JSON
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/export-presale-proxy-verification.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+
+      - name: Compile ERC1967Proxy with deployment settings
+        run: forge build --force --build-info lib/openzeppelin-contracts/contracts/proxy/ERC1967/ERC1967Proxy.sol
+
+      - name: Extract clean Standard JSON Input
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          source_unit = "lib/openzeppelin-contracts/contracts/proxy/ERC1967/ERC1967Proxy.sol"
+          candidates = []
+          for path in Path("out/build-info").glob("*.json"):
+              data = json.loads(path.read_text())
+              build_input = data.get("input", {})
+              build_output = data.get("output", {})
+              contracts = build_output.get("contracts", {}).get(source_unit, {})
+              if source_unit in build_input.get("sources", {}) and "ERC1967Proxy" in contracts:
+                  candidates.append((path, build_input))
+
+          if not candidates:
+              raise SystemExit(
+                  "Could not find ERC1967Proxy compilation input in out/build-info. "
+                  "Check the OpenZeppelin submodule path and Foundry build output."
+              )
+
+          candidates.sort(key=lambda item: item[0].stat().st_mtime, reverse=True)
+          build_input = dict(candidates[0][1])
+
+          # Remove Foundry CLI/build-info metadata not accepted by solc standard-json.
+          for key in ("allowPaths", "basePath", "includePaths", "version"):
+              build_input.pop(key, None)
+
+          settings = dict(build_input.get("settings", {}))
+          settings["optimizer"] = {"enabled": True, "runs": 200}
+          settings["evmVersion"] = "paris"
+          settings["viaIR"] = True
+          build_input["settings"] = settings
+
+          output_path = Path("PresaleProxy.standard-input.json")
+          output_path.write_text(json.dumps(build_input, separators=(",", ":")))
+
+          allowed_top_level = {"language", "sources", "settings"}
+          unexpected = set(build_input) - allowed_top_level
+          if unexpected:
+              raise SystemExit(f"Unexpected Standard JSON top-level keys remain: {sorted(unexpected)}")
+          print("Created", output_path)
+          print("Top-level keys:", sorted(build_input))
+          print("Source units:", len(build_input.get("sources", {})))
+          print("Contract: " + source_unit + ":ERC1967Proxy")
+          print("Compiler: 0.8.26; optimizer: 200; EVM: paris; viaIR: true")
+          PY
+
+      - name: Upload verification JSON
+        uses: actions/upload-artifact@v4
+        with:
+          name: presale-proxy-standard-json-clean
+          path: PresaleProxy.standard-input.json
+          if-no-files-found: error
+          retention-days: 7
