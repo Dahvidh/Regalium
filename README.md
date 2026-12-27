@@ -1,126 +1,256 @@
-# Regalium (RGLM)
+# Regalium Smart Contracts
 
-Regalium is an on-chain token ecosystem implemented in Solidity and built with Foundry. It includes a fixed-supply ERC20 token, presale, team vesting, and a game reward store. The project is designed for deployment on EVM-compatible chains such as Polygon.
+Solidity contracts for the Regalium Tokens (RGLM) ecosystem. The repository uses **Foundry** and targets EVM-compatible networks, with Polygon Amoy used for testnet deployment workflows.
 
-## Key Features
+This repository contains the token, team vesting vault, presale, game-reward vault, access control, deployment scripts, proxy-upgrade scripts, and automated tests.
 
-- Token: `RegaliumToken` (ERC20) with a fixed MAX_SUPPLY of 100,000,000 RGLM and a Chainlink MATIC/USD price-feed connector.
-- Presale: `Presale` accepts native chain currency (POL on Polygon) and distributes RGLM at a fixed rate (1 POL = 2 RGLM). Purchases are disabled by default; the owner activates the sale when ready, can pause it, and can permanently close it before recovering unsold inventory.
-- Team vesting: the team's 40,000,000 RGLM allocation is held by a dedicated vesting contract for four years, with a one-year cliff.
-- GameStore: holds the 40,000,000 RGLM game-reward allocation and lets players withdraw earned RGLM.
-- Presale inventory: the presale proxy receives the 20,000,000 RGLM sale allocation. Purchases remain disabled until the owner calls `setSaleActive(true)`. The owner can pause with `setSaleActive(false)`, permanently close with `closeSale()`, and recover unsold RGLM with `withdrawUnsoldTokens(recipient)` only after permanent closure.
+> **Deployment boundary:** The source code and scripts in this repository describe the current codebase. They do not, by themselves, prove that these exact versions are deployed at any particular address. Always compare the deployed bytecode, proxy implementation, constructor/initializer state, and token allocation on the relevant block explorer before relying on a deployment.
 
-## Token Allocation
+## At a glance
 
-| Allocation | Percentage | RGLM |
+| Component | Purpose |
+| --- | --- |
+| `RegaliumToken` | Fixed-supply ERC-20 token (100 million RGLM) |
+| `TeamVesting` | Locks the 40 million RGLM team allocation |
+| `GameStore` | Holds the 40 million RGLM game-integration reserve and records withdrawable player rewards |
+| `Presale` | Holds the 20 million RGLM presale allocation and distributes tokens for native POL |
+| `RegaliumAccessControl` | Controls administrative and game-operator roles |
+| Foundry scripts | Deploy the complete system, deploy an Amoy-only mock oracle, and upgrade existing UUPS proxies |
+
+## Token supply and allocation
+
+The token has a fixed maximum and initial supply of **100,000,000 RGLM** with 18 decimals.
+
+| Allocation | Share | Amount |
 | --- | ---: | ---: |
-| Team vesting | 40% | 40,000,000 |
-| GameStore | 40% | 40,000,000 |
-| Presale | 20% | 20,000,000 |
-| **Total** | **100%** | **100,000,000** |
+| Team vesting | 40% | 40,000,000 RGLM |
+| Game integration | 40% | 40,000,000 RGLM |
+| Presale | 20% | 20,000,000 RGLM |
+| **Total** | **100%** | **100,000,000 RGLM** |
 
-The deployment script requires the three configured allocations to sum to exactly 100,000,000 RGLM and enforces the 40% / 40% / 20% split. It transfers the complete supply from the deployer and verifies the balance held by each destination.
+`DeployAll.s.sol` enforces this exact 40/40/20 split, funds the three destination contracts, and checks their balances and the total supply before reporting deployment completion.
 
-### Team Vesting Schedule
+## Contract behaviour
 
-- Vesting starts at deployment.
-- No team tokens are claimable before the one-year cliff.
-- At the one-year cliff, 25% of the team allocation (10,000,000 RGLM) becomes claimable.
-- The remaining 75% (30,000,000 RGLM) vests linearly over the following three years.
-- The named beneficiary can claim vested tokens by calling `release()` on the vesting contract.
+### 1. RGLM token — `src/Regalium.sol`
 
-The team beneficiary is supplied at deployment as `TEAM_BENEFICIARY`. Use a secure team multisig wallet where possible. The beneficiary address is fixed in the vesting contract and cannot be changed.
+- ERC-20 name: `Regalium Token`.
+- Symbol: `RGLM`.
+- Fixed supply: 100,000,000 RGLM, minted to the token deployer at construction.
+- Reads a Chainlink-compatible POL/USD feed (the source retains the legacy MATIC naming in identifiers).
+- `getPriceInMatic()` returns the fixed ratio of 2 RGLM per POL.
+- `getRglmPriceInUSD()` derives an implied value from the oracle price and that fixed ratio. It is **not** a DEX quote, market price, liquidity guarantee, or independent RGLM price feed.
 
-## GameStore Daily Reward Controls
+### 2. Team vesting — `src/TeamVesting.sol`
 
-The upgradeable GameStore now enforces two owner-configured limits on newly assigned rewards:
-- A maximum RGLM amount per player per UTC day.
-- A maximum total RGLM amount across all players per UTC day.
+The team allocation is transferred to a dedicated, non-upgradeable vesting contract at deployment.
 
-The owner configures both limits with `setRewardLimits(playerCap, globalCap)`, using 18-decimal token units. The configured access controller grants `GAME_OPERATOR_ROLE` to the trusted game backend signer; only that role can call `rewardUser` after controller configuration. Setting either limit to zero pauses new reward assignments. Limits reset automatically at the next UTC day. Existing accrued player balances remain withdrawable and are not erased by a limit change. The contract also tracks total outstanding reward liabilities and only assigns a new reward when the token balance covers all outstanding liabilities plus the new assignment.
+- Vesting starts when the vesting contract is deployed.
+- Cliff: 365 days.
+- Total vesting duration: four years (4 × 365 days).
+- Before the cliff: no tokens are vested or claimable.
+- At the cliff: 25% of the allocation (10,000,000 RGLM for a 40 million allocation) becomes vested.
+- After the cliff: the remaining 75% vests linearly over the following three years.
+- The immutable beneficiary can call `release()` to claim vested tokens.
 
-The `rewardUser` function is restricted to the `GAME_OPERATOR_ROLE` on the configured access controller. The deploy script grants this role to `GAME_OPERATOR`; the admin can revoke or re-grant it. The owner still controls reward limits, access-controller configuration, and upgrades. The reward operator should only submit assignments after the game backend verifies match results, eligibility, and anti-cheat checks. The contract does not independently verify gameplay or calculate USD values. The $5–$10/day target must be translated into RGLM by a trusted reward service using a documented price methodology; it is not a guaranteed payout.
+The beneficiary and allocation are fixed at construction. Confirm the beneficiary address before deployment; it cannot be changed through this contract.
 
-For an existing proxy upgrade, the new `outstandingLiabilityInitialized` flag defaults to false. Withdrawals and new reward assignments are blocked until migration is complete. The legacy `rewardUser` function did not emit an assignment event and the `rewards(address)` mapping is not enumerable, so an explorer log scan alone cannot establish the complete liability. The owner must obtain a complete wallet list from a reliable player ledger, query every wallet's legacy `rewards(address)` value, sum the results off-chain, and call `initializeOutstandingRewards(sum)` exactly once. If the wallet list is incomplete or uncertain, do not upgrade or initialize the liability. The call reverts if the GameStore token balance cannot cover that legacy liability. Then configure non-zero limits with `setRewardLimits`. Existing storage declarations are preserved and the new state is appended. Review the storage layout and run the full Foundry upgrade tests before authorizing an upgrade.
+### 3. Game rewards — `src/RegaliumGameStore.sol`
 
-## Player Reward Economics
+The upgradeable GameStore holds the 40 million RGLM game-integration reserve. A trusted game service assigns rewards after validating gameplay off-chain; players then withdraw their own accrued RGLM through `withdraw()`.
 
-The GameStore receives a 40,000,000 RGLM reserve. A planning target of approximately $5–$10 per day for highly active, high-performing players is an economic objective, not a guaranteed on-chain payout. Actual RGLM amounts must be calculated from a defensible market-price source and a sustainable emissions budget. The trusted game operator assigns rewards after gameplay verification. The on-chain daily limits and the 1,000 / 5,000 / 10,000 player-count reserve scenarios are implemented; authoritative gameplay scoring, anti-cheat validation, and a production reward service remain outstanding before promising fixed daily earnings.
+On-chain controls include:
 
-The token's `getRglmPriceInUSD()` helper derives an implied value from the POL/USD feed and the fixed 1 POL = 2 RGLM sale ratio. It is not a DEX market quote and must not be treated as a verified market price for rewards. The current GameStore contract enforces configured per-player and global daily RGLM caps, but it does not enforce a daily USD value. Do not advertise guaranteed dollar-denominated rewards until the trusted reward service, price methodology, and emissions model have been implemented and independently tested.
+- A maximum reward amount per player per UTC day.
+- A maximum total reward amount across all players per UTC day.
+- Daily counters that reset automatically when the UTC day changes.
+- Outstanding-liability accounting, so new assignments cannot overcommit the token reserve.
+- Owner-controlled reward limits and UUPS upgrades.
+- Optional role-based operator authorization through the configured access controller.
 
-### Reward Reserve Scenario Calculator
+The deployment script configures the access controller and grants `GAME_OPERATOR_ROLE` to the supplied `GAME_OPERATOR` address. Once a controller is configured, only an address holding that role can call `rewardUser()`. The administrator can grant or revoke the operator role through `RegaliumAccessControl`.
 
-Run the planning calculator with an assumed RGLM/USD price:
+**Rewards are paused after a fresh deployment.** Both daily caps start at zero. The owner must configure non-zero limits with `setRewardLimits(playerCap, globalCap)` before new rewards can be assigned. Values use the token's 18-decimal units.
+
+The contracts do not run games, calculate scores, detect cheating, determine player eligibility, or independently calculate a USD reward. Those responsibilities belong to the off-chain game backend and its operational controls. A planning target of approximately $5–$10 per day for highly active, high-performing players is not a guaranteed payment or an on-chain promise.
+
+#### Existing GameStore proxy migration warning
+
+The current GameStore implementation adds outstanding-liability accounting. When upgrading a legacy proxy, the appended `outstandingLiabilityInitialized` flag will be false until migration is completed. Withdrawals and new assignments remain blocked during that period.
+
+Before completing a legacy migration:
+
+1. Obtain a complete and reliable list of every wallet with an accrued legacy reward.
+2. Query each wallet's legacy `rewards(address)` value and calculate the total outstanding liability off-chain.
+3. Reconcile the result against the player ledger and the GameStore token reserve.
+4. Upgrade the proxy only after reviewing storage-layout compatibility.
+5. Call `initializeOutstandingRewards(total)` exactly once with the reconciled total.
+6. Configure reward caps with `setRewardLimits` before enabling new assignments.
+
+The legacy mapping is not enumerable, and legacy reward assignments did not emit an event. An explorer event scan alone cannot establish the complete liability. **Do not guess the migration total or proceed with an incomplete wallet list.** The migration function also checks that the contract's token balance covers the supplied liability.
+
+### 4. Presale — `src/RegaliumPresale.sol`
+
+The upgradeable presale proxy receives the 20 million RGLM presale allocation.
+
+- Fixed sale conversion: 1 POL = 2 RGLM.
+- Purchases are disabled by default.
+- The owner can enable or pause purchases with `setSaleActive(true/false)`.
+- The owner can permanently close the sale with `closeSale()`; a permanently closed sale cannot be reopened.
+- POL proceeds are sent to the configured treasury when the owner calls `withdraw()`.
+- The owner can update the treasury with `setTreasury(newTreasury)`.
+- Unsold RGLM can be recovered with `withdrawUnsoldTokens(recipient)` only after permanent closure.
+
+The fixed presale conversion is not a promise about RGLM's market value, liquidity, or future price.
+
+### 5. Access control — `src/AccessControl.sol`
+
+The access controller defines `DEFAULT_ADMIN_ROLE`, `ADMIN_ROLE`, `PLAYER_ROLE`, and `GAME_OPERATOR_ROLE`. The deployer receives the admin roles. An administrator can grant and revoke the game-operator role.
+
+In the current GameStore integration, `GAME_OPERATOR_ROLE` gates reward assignment. Players withdraw their own accrued balance; the current GameStore withdrawal function does not require `PLAYER_ROLE`.
+
+## Repository layout
+
+- `src/` — Solidity contracts.
+- `src/mocks/` — mock contracts, including the Amoy test price feed.
+- `script/` — deployment, upgrade, and reward-economics scripts.
+- `test/` — Foundry unit and proxy-upgrade tests.
+- `.github/workflows/` — CI and manually triggered Amoy deployment/upgrade workflows.
+- `lib/` — Foundry dependencies.
+- `broadcast/` and `cache/` — generated Foundry output; these are not substitutes for independently verifying live deployments.
+
+## Development setup
+
+### Requirements
+
+- [Foundry](https://book.getfoundry.sh/) — `forge`, `cast`, and `anvil`.
+- Git with submodule support.
+- Node.js for the optional reward-economics calculator and its tests.
+
+The project is configured for Solidity **0.8.26**, optimizer enabled with **200 runs**, `via_ir = true`, and the Paris EVM target.
+
+Clone the repository and initialize its submodules:
+
+```bash
+git clone --recurse-submodules https://github.com/Dahvidh/Regalium.git
+cd Regalium
+```
+
+If the repository is already cloned without its submodules:
+
+```bash
+git submodule update --init --recursive
+```
+
+Build and test:
+
+```bash
+forge fmt --check
+forge build
+forge test -vv
+```
+
+For a local development chain:
+
+```bash
+anvil
+```
+
+## Reward-economics calculator
+
+The Node.js calculator models reserve usage using an explicitly supplied RGLM/USD scenario price. It does not fetch a live market price and does not configure on-chain reward limits.
 
 ```bash
 node script/reward-economics.mjs --price-usd 0.05
 node --test script/reward-economics.test.mjs
 ```
 
-It compares 1,000, 5,000, and 10,000 rewarded players at $5 and $10 target values per player per day. It reports required RGLM per player, total daily emissions, estimated days of reserve coverage, and the percentage of the 40m reserve consumed over a year. The price is an explicit scenario input; the script does not fetch a market price, promise earnings, or configure on-chain limits. Run it at several plausible prices and choose sustainable caps before enabling rewards.
-
-## Contracts (src/)
-
-- `Regalium.sol` — `RegaliumToken`: ERC20 token, fixed 100,000,000 RGLM supply, Chainlink price-feed integration, and helper price-view functions.
-- `RegaliumPresale.sol` — `Presale`: accepts native chain currency, sells RGLM at a fixed rate, and lets the owner withdraw proceeds.
-- `RegaliumGameStore.sol` — `GameStore`: tracks and distributes off-chain-earned rewards with per-player and global daily RGLM assignment caps.
-- `TeamVesting.sol` — non-upgradeable team allocation vesting vault with a one-year cliff and four-year total schedule.
-- `AccessControl.sol` — role-based access control, including a dedicated `GAME_OPERATOR_ROLE` used by GameStore reward assignments.
-
-See `script/DeployAll.s.sol` for the deployment flow.
-
-## Project Structure
-
-- `src/` — Solidity contracts.
-- `script/` — Foundry deployment scripts.
-- `test/` — Forge tests.
-- `mocks/` — mock contracts used by tests.
-- `broadcast/` and `cache/` — generated deployment and build data.
-
-## Quickstart
-
-Prerequisites: Foundry (`forge`, `cast`, `anvil`) installed. See https://book.getfoundry.sh/.
-
-```bash
-forge build
-forge test
-forge fmt
-anvil
-```
+Use multiple plausible price assumptions and player counts when planning emissions. The output is a planning scenario, not a forecast or earnings guarantee.
 
 ## Deployment
 
-Set the allocation values as whole-token RGLM amounts (not wei). These values implement the approved split:
+### Environment variables
+
+The complete deployment script expects the following environment variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `PRIVATE_KEY` | Deployer signing key |
+| `EXPECTED_CHAIN_ID` | Chain ID the script must match |
+| `TEAM_BENEFICIARY` | Immutable team vesting beneficiary |
+| `GAME_OPERATOR` | Initial trusted game-backend signer |
+| `TEAM_ALLOCATION` | Must be `40000000` |
+| `GAMESTORE_ALLOCATION` | Must be `40000000` |
+| `PRESALE_ALLOCATION` | Must be `20000000` |
+| `MATIC_USD_FEED` | Deployed Chainlink-compatible POL/USD feed contract |
+| `RPC_URL` | RPC endpoint used by Foundry's `polygon_amoy` alias |
+
+Use a local, untracked environment file or a secure secret manager. Never commit a private key, seed phrase, or other signing credential.
+
+### Polygon Amoy testnet
+
+Polygon Amoy uses chain ID **80002**. The repository's `polygon_amoy` Foundry RPC alias reads `RPC_URL`.
+
+For Amoy testing only, deploy the fixed-value mock feed first:
 
 ```bash
-export PRIVATE_KEY=<your_deployer_private_key>
+forge script script/DeployAmoyMockFeed.s.sol:DeployAmoyMockFeed --rpc-url polygon_amoy --broadcast
+```
+
+Copy the mock feed address printed by the script into `MATIC_USD_FEED`, then deploy the complete system with the exact allocation values:
+
+```bash
 export EXPECTED_CHAIN_ID=80002
-export TEAM_BENEFICIARY=<your_team_multisig_wallet_address>
-export GAME_OPERATOR=<trusted_game_backend_signer_address>
 export TEAM_ALLOCATION=40000000
 export GAMESTORE_ALLOCATION=40000000
 export PRESALE_ALLOCATION=20000000
-export MATIC_USD_FEED=<verified_feed_or_Amoy_mock_address>
-forge script script/DeployAll.s.sol:DeployAll --rpc-url <RPC_URL> --broadcast
+
+forge script script/DeployAll.s.sol:DeployAll --rpc-url polygon_amoy --broadcast -vvvv
 ```
 
-The script rejects zero allocations, a zero team beneficiary, or allocations that do not total exactly 100,000,000 RGLM and match the 40/40/20 split. It deploys the token, GameStore proxy, role-based access controller, Presale proxy, and TeamVesting contract; distributes all tokens; then verifies all three destination balances and that the deployer retains zero RGLM.
+The mock feed is restricted by the script to chain ID 80002 and reports a fixed test value of $2,000 per POL. It is **for testing only** and must never be used for a production deployment. A production deployment must use the correct, independently verified oracle feed for its target network.
 
-The deployment script requires `MATIC_USD_FEED` to be set to a verified feed address; it no longer embeds an unverified sample address. For Polygon Amoy testing only, first deploy the clearly marked mock feed with `forge script script/DeployAmoyMockFeed.s.sol:DeployAmoyMockFeed --rpc-url $RPC_URL --broadcast`, copy its logged address into `MATIC_USD_FEED`, and then run `DeployAll.s.sol`. The mock reports a fixed $2,000 POL/USD test value and must never be used on mainnet. Production deployments must use the correct, independently verified network feed. The presale uses its fixed 1 POL = 2 RGLM rate and does not dynamically read the feed; this fixed sale rate is not a guarantee of market price or liquidity-pool value.
+The complete deployment script creates a new token and new ecosystem contracts. It checks the configured chain ID, requires non-zero allocations and valid beneficiary/operator addresses, enforces the 40/40/20 split, distributes the complete supply, and verifies the resulting balances and initial paused states. Running it again is another deployment; it does not update an existing token or proxy.
 
-Never paste or commit your private key into the repository. Use a secure environment or secret manager. Confirm the team beneficiary wallet carefully before deployment: it is immutable in the vesting contract.
+### GitHub Actions workflows
 
-## Testing and Security
+The repository includes manually triggered Polygon Amoy workflows:
 
-Run `forge fmt`, `forge build`, and `forge test` before deployment. Team vesting regression tests verify the 25% one-year cliff, linear vesting of the remaining 75%, and that vested amounts never exceed the allocation immediately before the four-year end. Presale tests cover disabled-by-default activation, pausing, permanent closure, unsold-token recovery, and proxy storage preservation.
+- **Deploy Regalium to Polygon Amoy** — builds and tests, deploys the Amoy-only mock feed, then deploys a fresh token system. It requires the configured GitHub Actions secrets and checks the deployer identity and chain ID.
+- **Upgrade Regalium Proxy on Polygon Amoy** — selects either the `gamestore` or `presale` proxy, requires explicit confirmation, checks the owner and network, builds and tests, records storage layouts, and upgrades the selected proxy.
 
-This repository is for development and experimentation; obtain an independent security review before production deployment. These source changes do not alter or mint tokens for an already deployed token contract. A new fixed-supply token deployment is required to create the 100,000,000 RGLM supply, and all ecosystem contracts/integrations must then point to that new token address. The deployment script has not been executed against a live network as part of these source changes.
+A workflow being present in the repository does not mean it has been run successfully. Review the workflow run, transaction receipts, deployment logs, and explorer state after every operation.
 
-## Contributing
+## Upgrading an existing proxy
 
-Fork the repo, create a feature branch, and open a pull request. Run `forge fmt`, `forge build`, and `forge test` before submitting changes.
+The script `script/UpgradeAmoy.s.sol` supports the GameStore and Presale UUPS proxies. The manually triggered upgrade workflow requires:
+
+- The exact existing **proxy** address, not the implementation address.
+- The approved owner/deployer key in GitHub Actions Secrets.
+- Polygon Amoy RPC access and chain ID 80002.
+- A reviewed storage-layout comparison.
+- A completed build and test run.
+- Explicit confirmation of the selected target and proxy address.
+
+The script verifies that the caller is the proxy owner, upgrades the selected implementation, checks that important proxy state is preserved, and verifies the new implementation slot. It does not replace a full upgrade review or independent security assessment. For a legacy GameStore, complete the outstanding-liability migration described above before enabling withdrawals or new reward assignments.
+
+## Security and launch readiness
+
+This codebase is not represented as independently audited or production-ready solely because it compiles or its automated tests pass.
+
+Before a mainnet launch:
+
+1. Complete an independent security audit of the exact commit and deployed implementation bytecode.
+2. Review UUPS upgrade authority, owner/admin privileges, treasury controls, and role assignments. Consider a multisig and a documented upgrade process.
+3. Verify the production oracle address, network, decimals, freshness assumptions, and failure behaviour. Never use the Amoy mock feed on mainnet.
+4. Confirm that the deployed token and every ecosystem contract use the intended token address and allocation destinations.
+5. Reconcile team vesting beneficiary, start, cliff, end, allocation, and released amount.
+6. Complete the game backend, player ledger, gameplay validation, anti-cheat controls, monitoring, and incident-response process before issuing real player rewards.
+7. Set sustainable reward caps only after validating reserve runway and the reward-price methodology.
+8. Test the full user journey and operational recovery procedures on testnet before mainnet deployment.
+
+The Solidity contracts do not themselves provide gameplay, anti-cheat, a production reward service, guaranteed daily earnings, market liquidity, or a guaranteed token price.
 
 ## License
 
-SPDX-License-Identifier: MIT
+MIT. See the SPDX identifiers in the source files.
