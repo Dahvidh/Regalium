@@ -1,3 +1,7 @@
+// ============================================================
+// REGALIUM SMART CONTRACTS — FULL DEPLOYMENT SCRIPT
+// Deploys and configures the complete fresh Regalium contract ecosystem.
+// ============================================================
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
