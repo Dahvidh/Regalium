@@ -1,3 +1,7 @@
+// ============================================================
+// REGALIUM SMART CONTRACTS — GAME STORE TESTS
+// Covers reward assignment, daily caps, liabilities, and withdrawals.
+// ============================================================
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
