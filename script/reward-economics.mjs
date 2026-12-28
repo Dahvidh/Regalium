@@ -1,3 +1,7 @@
+// ============================================================
+// REGALIUM SMART CONTRACTS — REWARD ECONOMICS SIMULATOR
+// Models reward budgets and token economics outside the chain.
+// ============================================================
 #!/usr/bin/env node
 
 // Planning-only calculator. It does not fetch market prices or change on-chain caps.
