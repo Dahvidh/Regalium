@@ -1,7 +1,14 @@
-// ============================================================
-// REGALIUM SMART CONTRACTS — ACCESS CONTROL TESTS
-// Covers role grants, revocations, and authorization boundaries.
-// ============================================================
+// SPDX-License-Identifier: MIT
+/*
+//   ____  _____ ____    _    _     ___ _   _ __  __
+//  |  _ \| ____/ ___|  / \  | |   |_ _| | | |  \/  |
+//  | |_) |  _|| |  _  / _ \ | |    | || | | | |\/| |
+//  |  _ <| |__| |_| |/ ___ \| |___ | || |_| | |  | |
+//  |_| \_\_____\____/_/   \_\_____|___|\___/|_|  |_|
+//  REGALIUM SMART CONTRACTS — TEST SUITE
+//  ACCESS CONTROL TESTS
+//  Covers role grants, revocations, and authorization boundaries.
+*/
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
