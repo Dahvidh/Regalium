@@ -1,3 +1,7 @@
+// ============================================================
+// REGALIUM SMART CONTRACTS — AMOY UPGRADE SCRIPT
+// Runs controlled UUPS proxy upgrades on Polygon Amoy.
+// ============================================================
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
