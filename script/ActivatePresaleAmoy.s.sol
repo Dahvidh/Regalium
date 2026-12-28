@@ -1,3 +1,7 @@
+// ============================================================
+// REGALIUM SMART CONTRACTS — AMOY PRESALE ACTIVATION
+// Activates the presale on Amoy through the authorized owner flow.
+// ============================================================
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
