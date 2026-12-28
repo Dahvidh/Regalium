@@ -1,3 +1,7 @@
+// ============================================================
+// REGALIUM SMART CONTRACTS — VESTING TESTS
+// Covers cliff, vesting schedule, and token release behaviour.
+// ============================================================
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
