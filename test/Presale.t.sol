@@ -1,3 +1,7 @@
+// ============================================================
+// REGALIUM SMART CONTRACTS — PRESALE TESTS
+// Covers sale lifecycle, purchases, and token/POL withdrawals.
+// ============================================================
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
