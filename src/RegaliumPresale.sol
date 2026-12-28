@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: MIT
+// ============================================================
+// REGALIUM SMART CONTRACTS — PRESALE
+// Handles RGLM purchases, sale lifecycle, and treasury withdrawals.
+// ============================================================
 
 pragma solidity ^0.8.26;
 
