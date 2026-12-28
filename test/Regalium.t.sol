@@ -1,3 +1,7 @@
+// ============================================================
+// REGALIUM SMART CONTRACTS — TOKEN TESTS
+// Covers RGLM token supply and price helper behaviour.
+// ============================================================
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
