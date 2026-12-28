@@ -1,3 +1,13 @@
+/*
+//   ____  _____ ____    _    _     ___ _   _ __  __
+//  |  _ \| ____/ ___|  / \  | |   |_ _| | | |  \/  |
+//  | |_) |  _|| |  _  / _ \ | |    | || | | | |\/| |
+//  |  _ <| |__| |_| |/ ___ \| |___ | || |_| | |  | |
+//  |_| \_\_____\____/_/   \_\_____|___|\___/|_|  |_|
+//  REGALIUM SMART CONTRACTS — TEST SUPPORT
+//  AMOY MOCK PRICE FEED
+//  Provides a mock oracle feed for testnet and automated tests.
+*/
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
