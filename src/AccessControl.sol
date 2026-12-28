@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: MIT
+// ============================================================
+// REGALIUM SMART CONTRACTS — ACCESS CONTROL
+// Defines administrator, player, and game-operator permissions.
+// ============================================================
 pragma solidity ^0.8.26;
 
 import "@openzeppelin/contracts/access/AccessControl.sol";
