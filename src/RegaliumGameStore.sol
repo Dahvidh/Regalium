@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: MIT
+// ============================================================
+// REGALIUM SMART CONTRACTS — GAME REWARD STORE
+// Tracks player reward liabilities and enforces daily reward caps.
+// ============================================================
 
 pragma solidity ^0.8.26;
 
