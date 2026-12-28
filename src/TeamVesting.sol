@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: MIT
-// ============================================================
-// REGALIUM SMART CONTRACTS — TEAM VESTING
-// Locks the team allocation behind a one-year cliff and four-year schedule.
-// ============================================================
+/*
+//   ____  _____ ____    _    _     ___ _   _ __  __
+//  |  _ \| ____/ ___|  / \  | |   |_ _| | | |  \/  |
+//  | |_) |  _|| |  _  / _ \ | |    | || | | | |\/| |
+//  |  _ <| |__| |_| |/ ___ \| |___ | || |_| | |  | |
+//  |_| \_\_____\____/_/   \_\_____|___|\___/|_|  |_|
+//  REGALIUM SMART CONTRACTS
+//  TEAM VESTING
+//  Locks the team allocation behind a one-year cliff and four-year schedule.
+*/
 pragma solidity ^0.8.26;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
