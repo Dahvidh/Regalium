@@ -1,7 +1,13 @@
-// ============================================================
-// REGALIUM SMART CONTRACTS — AMOY UPGRADE SCRIPT
-// Runs controlled UUPS proxy upgrades on Polygon Amoy.
-// ============================================================
+/*
+//   ____  _____ ____    _    _     ___ _   _ __  __
+//  |  _ \| ____/ ___|  / \  | |   |_ _| | | |  \/  |
+//  | |_) |  _|| |  _  / _ \ | |    | || | | | |\/| |
+//  |  _ <| |__| |_| |/ ___ \| |___ | || |_| | |  | |
+//  |_| \_\_____\____/_/   \_\_____|___|\___/|_|  |_|
+//  REGALIUM SMART CONTRACTS — DEPLOYMENT
+//  AMOY PROXY UPGRADES
+//  Runs controlled UUPS proxy upgrades on Polygon Amoy.
+*/
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
