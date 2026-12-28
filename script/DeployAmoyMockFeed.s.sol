@@ -1,3 +1,7 @@
+// ============================================================
+// REGALIUM SMART CONTRACTS — AMOY MOCK ORACLE DEPLOYMENT
+// Deploys the test-only mock price feed for Polygon Amoy.
+// ============================================================
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
