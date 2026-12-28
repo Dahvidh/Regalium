@@ -4,8 +4,6 @@ Solidity contracts for the Regalium Tokens (RGLM) ecosystem. The repository uses
 
 This repository contains the token, team vesting vault, presale, game-reward vault, access control, deployment scripts, proxy-upgrade scripts, and automated tests.
 
-> **Deployment boundary:** The source code and scripts in this repository describe the current codebase. They do not, by themselves, prove that these exact versions are deployed at any particular address. Always compare the deployed bytecode, proxy implementation, constructor/initializer state, and token allocation on the relevant block explorer before relying on a deployment.
-
 ## At a glance
 
 | Component | Purpose |
